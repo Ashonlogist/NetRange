@@ -67,13 +67,13 @@ export function UpdaterProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (apiUrl && !promptShown.current) {
+    if (Platform.OS !== 'web' && apiUrl && !promptShown.current) {
       checkForUpdates();
     }
   }, [apiUrl]);
 
   const checkForUpdates = async (silent = false) => {
-    if (!apiUrl) return;
+    if (!apiUrl || Platform.OS === 'web') return;
     try {
       setState('checking');
       setError('');

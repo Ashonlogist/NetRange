@@ -152,7 +152,7 @@ async function netInfoReading(): Promise<CellularReading | null> {
   try {
     const netInfo = await NetInfo.fetch();
     if (netInfo.type !== 'cellular') return null;
-    const d = netInfo.details as Record<string, unknown>;
+    const d = netInfo.details as unknown as Record<string, unknown>;
     const carrier =
       (d.carrier as string) || (d.mobileCarrier as string) || (d.networkName as string) || '';
     if (!carrier) return null;

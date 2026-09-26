@@ -12,7 +12,7 @@
 
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/lib/storage';
 import { postScan } from '@/lib/deviceAuth';
 import { readCellular } from '@/lib/cellular';
 import { Platform } from 'react-native';

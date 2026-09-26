@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/lib/storage';
 
 /**
  * Per-install device token, used to authenticate scan writes.

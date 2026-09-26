@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/lib/storage';
 import * as Location from 'expo-location';
 import NetInfo from '@react-native-community/netinfo';
 import { Platform } from 'react-native';

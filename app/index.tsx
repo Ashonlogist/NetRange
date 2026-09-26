@@ -16,11 +16,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { WebView } from 'react-native-webview';
+import { MapWebView, type MapHandle } from '@/components/MapWebView';
 import { Header, Card, Button, Input, Badge, StatRow, T } from '@/components/UI';
 import { useApp } from '@/components/Providers';
 import { useUpdater } from '@/components/Updater';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/lib/storage';
 import { registerBackgroundScan, getBackgroundScanStatus, type BackgroundScanState } from '@/lib/backgroundTask';
 import { postScan } from '@/lib/deviceAuth';
 import {
@@ -80,7 +80,7 @@ export default function HomeScreen() {
 
   const closePanel = () => {
     if (!panelOpen) return;
-    Animated.spring(slideAnim, { toValue: PANEL_H, useNativeDriver: true }).start();
+    Animated.spring(slideAnim, { toValue: PANEL_H, useNativeDriver: Platform.OS !== 'web' }).start();
     setPanelOpen(false);
   };
 
@@ -172,7 +172,7 @@ export default function HomeScreen() {
     return () => sub.remove();
   }, []);
 
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<MapHandle>(null);
 
   // A reload that succeeds must clear the previous failure, otherwise the
   // error view would stay pinned over a map that is now fine.
@@ -359,7 +359,7 @@ export default function HomeScreen() {
 
   const togglePanel = () => {
     const toValue = panelOpen ? PANEL_H : 0;
-    Animated.spring(slideAnim, { toValue, useNativeDriver: true }).start();
+    Animated.spring(slideAnim, { toValue, useNativeDriver: Platform.OS !== 'web' }).start();
     setPanelOpen(!panelOpen);
   };
 
@@ -659,7 +659,7 @@ export default function HomeScreen() {
         </View>
       )}
 
-      <WebView
+      <MapWebView
         ref={webViewRef}
         source={{ uri: mapUrl }}
         style={s.web}
@@ -1286,6 +1286,7 @@ const s = StyleSheet.create({
     padding: 24,
   },
   webStateTitle: { fontSize: 16, fontWeight: '700', color: T.text },
+  webStateText: { fontSize: 13, color: T.textMuted, lineHeight: 20, textAlign: 'center' },
   statusCard: { gap: 8 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusText: { fontSize: 14, fontWeight: '700', color: T.text },
