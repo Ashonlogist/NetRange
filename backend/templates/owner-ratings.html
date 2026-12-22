@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}NetRange — Ratings for your network{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="grid">
+    <div class="col-wide"><h1>Ratings for your network</h1></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Average rating</span><div class="stat-value">{{ '%.1f'|format(average) if average is not none else '—' }}</div></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Reports</span><div class="stat-value">{{ report_count }}</div></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Areas rated</span><div class="stat-value">{{ areas_rated }}</div></div>
+
+    <section class="col">
+      <h2>Ask your users</h2>
+      <p class="muted">“How would you rate this network so far?”</p>
+      <div class="btn-row" style="margin-top:16px">
+        <button class="btn" type="button" id="ask-widget">Show on website widget</button>
+        <button class="btn btn-ghost" type="button" id="ask-sms">Send by SMS</button>
+        <button class="btn btn-ghost" type="button" id="ask-location">Ask for location</button>
+      </div>
+      <p class="muted" id="ask-note" style="margin-top:12px">The rating prompt is anonymous and optional.</p>
+      <div style="margin-top:16px">
+        <button class="btn" type="button" id="start-asking">Start asking</button>
+      </div>
+      <div id="prompt-preview" style="display:none;margin-top:16px" class="card">
+        <p style="font-weight:600">How would you rate this network so far?</p>
+        <p class="muted" style="margin:6px 0 10px">Rate it from 1 to 10</p>
+        <div class="rating-grid" id="prompt-grid">
+          {% for i in range(1, 11) %}<button type="button" data-score="{{ i }}">{{ i }}</button>{% endfor %}
+        </div>
+        <label class="check" style="margin-top:14px"><input type="checkbox" checked> Include my approximate location</label>
+        <p class="muted" style="margin-top:8px">Anonymous and optional.</p>
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn" type="button" disabled id="prompt-send">Send</button>
+          <button class="btn btn-ghost" type="button" id="prompt-dismiss">No thanks</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="col">
+      <h2>What people report</h2>
+      {% if not areas %}
+      <p class="muted">No published areas yet. SMS reports appear here once 3 or more
+      distinct people report in an area.</p>
+      {% endif %}
+      {% for a in areas %}
+      <div class="row">
+        <span><b>{{ a.name }}</b><br><small>{{ a.top_complaint or '—' }} · {{ a.report_count }} reports</small></span>
+        <span class="action">{{ '%.1f'|format(a.average) }}/10</span>
+      </div>
+      {% endfor %}
+    </section>
+
+    <section class="col-wide">
+      <h2>Ratings by location</h2>
+      <div class="map-frame" style="min-height:340px;border:1px solid var(--border);border-radius:var(--radius)">{{ sample_map(seed=21) }}</div>
+    </section>
+
+    <section class="col">
+      <h2>Your signal data</h2>
+      <div class="row"><span><b>Median signal</b><br><small>Your network only</small></span><span class="action">{{ median_signal }} dBm</span></div>
+      <div class="row"><span><b>Median speed</b><br><small>Your network only</small></span><span class="action">{{ median_speed }} Mbps</span></div>
+      <div class="row"><span><b>Weak spots</b><br><small>Below −75 dBm</small></span><span class="action">{{ weak_count }}</span></div>
+    </section>
+    <section class="col">
+      <h2>Export</h2>
+      <p class="muted">Download the aggregated data for your own sites.</p>
+      <p style="margin-top:16px"><a class="btn" href="/api/export?aggregate=true&amp;format=json">Export my data</a></p>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var preview = document.getElementById('prompt-preview');
+  document.getElementById('start-asking').addEventListener('click', function () {
+    preview.style.display = 'block';
+    document.getElementById('ask-note').textContent = 'The prompt above is what your users will see.';
+  });
+  document.getElementById('prompt-dismiss').addEventListener('click', function () {
+    preview.style.display = 'none';
+  });
+  var grid = document.getElementById('prompt-grid');
+  grid.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-score]'); if (!b) return;
+    grid.querySelectorAll('button').forEach(function (x) { x.classList.toggle('selected', x === b); });
+    document.getElementById('prompt-send').disabled = false;
+  });
+  ['ask-widget', 'ask-sms', 'ask-location'].forEach(function (id) {
+    document.getElementById(id).addEventListener('click', function () {
+      document.getElementById('ask-note').textContent =
+        id === 'ask-widget' ? 'The widget prompt is served by /widget.js once your site is verified.'
+        : id === 'ask-sms' ? 'SMS asking is sent only when SMS reporting is switched on for a site.'
+        : 'Location is always optional and approximate — never required to rate.';
+    });
+  });
+})();
+</script>
+{% endblock %}

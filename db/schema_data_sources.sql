@@ -247,3 +247,43 @@ END $$;
 CREATE INDEX IF NOT EXISTS widget_sites_verification_token_idx
   ON widget_sites (verification_token)
   WHERE verification_token IS NOT NULL;
+
+-- ---------------------------------------------------------------------------
+-- Redesign: owner display identity, password reset, anonymous ratings
+-- ---------------------------------------------------------------------------
+-- Registration now collects Organisation + Email (the design board's form);
+-- username remains the internal login key derived from the email local part.
+alter table network_owners add column if not exists email text;
+alter table network_owners add column if not exists organisation text;
+create unique index if not exists network_owners_email_idx
+  on network_owners (lower(email)) where email is not null;
+
+-- Password reset tokens: only the SHA-256 hash is stored; single-use, 1h TTL.
+create table if not exists password_reset_tokens (
+    id         bigint generated always as identity primary key,
+    owner_id   bigint not null references network_owners(id) on delete cascade,
+    token_hash text not null unique,
+    expires_at timestamptz not null,
+    used_at    timestamptz,
+    created_at timestamptz not null default now()
+);
+create index if not exists password_reset_tokens_owner_idx
+  on password_reset_tokens (owner_id, created_at desc);
+alter table password_reset_tokens enable row level security;
+
+-- Anonymous 1-10 ratings ("What people say"). No name, no account, no
+-- device id -- location only when the reporter ticked the box. Aggregated
+-- by backend/ratings.py with the same 3+ contributor rule as cells.
+create table if not exists network_ratings (
+    id         bigint generated always as identity primary key,
+    network    text not null,
+    score      integer not null check (score between 1 and 10),
+    complaints text[] not null default '{}',
+    comment    text,
+    lat        double precision,
+    lon        double precision,
+    created_at timestamptz not null default now()
+);
+create index if not exists network_ratings_network_idx
+  on network_ratings (network, created_at desc);
+alter table network_ratings enable row level security;

@@ -48,7 +48,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask import abort, g, redirect, render_template, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -290,40 +290,101 @@ def origin_allowed(domain: str) -> bool:
 # Accounts
 # --------------------------------------------------------------------------
 
-def create_owner(username: str, password: str) -> tuple[int | None, str | None]:
-    """Returns (owner_id, error_message)."""
+def create_owner(username: str, password: str, email: str | None = None,
+                  organisation: str | None = None) -> tuple[int | None, str | None]:
+    """Returns (owner_id, error_message).
+
+    `email` / `organisation` are the display identity the registration form
+    collects; `username` stays the internal login key. Both are stored when
+    given (see the `email` / `organisation` columns added to
+    db/schema_data_sources.sql) so sign-in can accept an email address.
+    """
     require_owner_config()
     username = (username or "").strip().lower()
     if not USERNAME_RE.match(username):
         return None, "Username must be 3-32 characters: lowercase letters, digits, dot, dash, underscore."
     if len(password or "") < MIN_PASSWORD_LENGTH:
         return None, f"Password must be at least {MIN_PASSWORD_LENGTH} characters."
+    clean_email = (email or "").strip().lower() or None
+    if clean_email and "@" not in clean_email:
+        return None, "Enter a valid email address."
     client = get_client()
     # Check first for a friendly message, but the unique constraint is the real
     # enforcement -- a lost race here must not create a duplicate.
     existing = client.table("network_owners").select("id").eq("username", username).execute()
     if existing.data:
         return None, "That username is taken."
+    if clean_email:
+        by_email = client.table("network_owners").select("id").eq("email", clean_email).execute()
+        if by_email.data:
+            return None, "That email is already registered."
+    row = {
+        "username": username,
+        "password_hash": generate_password_hash(password, method="scrypt"),
+    }
+    if clean_email:
+        row["email"] = clean_email
+    if organisation and organisation.strip():
+        row["organisation"] = organisation.strip()[:120]
     try:
-        resp = client.table("network_owners").insert({
-            "username": username,
-            "password_hash": generate_password_hash(password, method="scrypt"),
-        }).execute()
+        resp = client.table("network_owners").insert(row).execute()
     except Exception:
         return None, "Could not create that account."
     return (resp.data[0]["id"] if resp.data else None), None
 
 
+def username_from_email(email: str) -> str | None:
+    """Derive an internal username from an email address, or None.
+
+    The local part is normalised into USERNAME_RE's charset. Returns None when
+    it cannot produce a legal username (e.g. a one-letter local part), so the
+    caller can show a message instead of silently creating an unusable login.
+    """
+    local = (email or "").split("@", 1)[0].lower()
+    local = re.sub(r"[^a-z0-9._-]", "-", local)
+    local = re.sub(r"-+", "-", local).strip("-._")[:32]
+    return local if USERNAME_RE.match(local) else None
+
+
 def verify_login(username: str, password: str) -> int | None:
-    """Returns owner_id on success, None on any failure (same message for both)."""
+    """Returns owner_id on success, None on any failure (same message for both).
+
+    Accepts an email address as well as a username: the sign-in form asks for
+    an email, so an address containing '@' is looked up by email first and
+    falls back to the derived username.
+    """
     require_owner_config()
+    identifier = (username or "").strip().lower()
+    if "@" in identifier:
+        owner_id = verify_login_by_email(identifier, password)
+        if owner_id is not None:
+            return owner_id
+        derived = username_from_email(identifier)
+        if derived and derived != identifier:
+            return verify_login(derived, password)
+        return None
     client = get_client()
-    username = (username or "").strip().lower()
-    resp = client.table("network_owners").select("id,password_hash").eq("username", username).execute()
+    resp = client.table("network_owners").select("id,password_hash").eq("username", identifier).execute()
     row = (resp.data or [None])[0]
     if not row:
         # Hash a dummy value anyway so a missing username and a wrong password
         # cost the same wall-clock time, and cannot be told apart by timing.
+        check_password_hash(
+            "scrypt:32768:8:1$placeholder$" + sha256(b"x").hexdigest(), password or ""
+        )
+        return None
+    if not check_password_hash(row["password_hash"], password or ""):
+        return None
+    return row["id"]
+
+
+def verify_login_by_email(email: str, password: str) -> int | None:
+    """Email-first login. Returns owner_id on success, None otherwise."""
+    require_owner_config()
+    client = get_client()
+    resp = client.table("network_owners").select("id,password_hash").eq("email", (email or "").strip().lower()).execute()
+    row = (resp.data or [None])[0]
+    if not row:
         check_password_hash(
             "scrypt:32768:8:1$placeholder$" + sha256(b"x").hexdigest(), password or ""
         )
@@ -834,3 +895,66 @@ def register_site(owner_id: int, domain: str, label: str,
     except Exception:
         return None, "Could not register that domain."
     return (resp.data or [None])[0], None
+
+
+# ---------------------------------------------------------------------------
+# Password reset
+# ---------------------------------------------------------------------------
+# Token-based, single-use, one-hour expiry. Only the SHA-256 of the token is
+# stored (see db/schema_data_sources.sql: password_reset_tokens), so a table
+# dump cannot be replayed as a reset link. There is no mail server in this
+# codebase, so the request route returns the link only in development
+# (app.debug); in production the operator delivers it out of band until an
+# SMTP sender is configured. The token flow itself is complete either way.
+RESET_TOKEN_TTL_SECONDS = 3600
+
+
+def create_reset_token(email: str):
+    """Mint a reset token for an existing account. Returns the plaintext token
+    or None when no account exists for the address (callers must not reveal
+    which case happened)."""
+    require_owner_config()
+    client = get_client()
+    resp = client.table("network_owners").select("id").eq("email", (email or "").strip().lower()).execute()
+    row = (resp.data or [None])[0]
+    if not row:
+        return None
+    token = secrets.token_urlsafe(32)
+    client.table("password_reset_tokens").insert({
+        "owner_id": row["id"],
+        "token_hash": sha256(token.encode("utf-8")).hexdigest(),
+        "expires_at": _iso(_now() + timedelta(seconds=RESET_TOKEN_TTL_SECONDS)),
+        "used_at": None,
+    }).execute()
+    return token
+
+
+def consume_reset_token(token: str, new_password: str) -> tuple[bool, str | None]:
+    """Redeem a reset token. Returns (ok, error_message)."""
+    require_owner_config()
+    if len(new_password or "") < MIN_PASSWORD_LENGTH:
+        return False, f"Password must be at least {MIN_PASSWORD_LENGTH} characters."
+    client = get_client()
+    resp = (
+        client.table("password_reset_tokens")
+        .select("*")
+        .eq("token_hash", sha256((token or "").encode("utf-8")).hexdigest())
+        .execute()
+    )
+    row = (resp.data or [None])[0]
+    if not row:
+        return False, "That reset link is not valid."
+    if row.get("used_at"):
+        return False, "That reset link has already been used."
+    try:
+        if datetime.fromisoformat(str(row["expires_at"])).replace(tzinfo=timezone.utc) < _now():
+            return False, "That reset link has expired."
+    except (ValueError, TypeError):
+        return False, "That reset link has expired."
+    client.table("network_owners").update({
+        "password_hash": generate_password_hash(new_password, method="scrypt"),
+    }).eq("id", row["owner_id"]).execute()
+    client.table("password_reset_tokens").update({
+        "used_at": _iso(_now()),
+    }).eq("id", row["id"]).execute()
+    return True, None

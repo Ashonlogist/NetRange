@@ -9,1139 +9,172 @@
     <script src="/static/vendor/leaflet.js"></script>
     <script src="/static/vendor/leaflet-heat.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/design.css">
     <style>
-        :root {
-            --glass-bg: rgba(12, 15, 30, 0.65);
-            --glass-border: rgba(255, 255, 255, 0.08);
-            --glass-highlight: rgba(255, 255, 255, 0.04);
-            --glass-blur: 24px;
-            --accent: #7c3aed;
-            --accent-glow: rgba(124, 58, 237, 0.4);
-            --accent-2: #06b6d4;
-            --accent-2-glow: rgba(6, 182, 212, 0.3);
-            --gradient: linear-gradient(135deg, #7c3aed, #06b6d4);
-            --gradient-warm: linear-gradient(135deg, #f43f5e, #f59e0b);
-            --text-primary: rgba(255, 255, 255, 0.95);
-            --text-secondary: rgba(255, 255, 255, 0.6);
-            --text-muted: rgba(255, 255, 255, 0.35);
-            --surface: rgba(255, 255, 255, 0.05);
-            --surface-hover: rgba(255, 255, 255, 0.08);
-            --border-subtle: rgba(255, 255, 255, 0.06);
-            --green: #22c55e;
-            --yellow: #eab308;
-            --orange: #f97316;
-            --red: #ef4444;
-            --radius-sm: 8px;
-            --radius-md: 12px;
-            --radius-lg: 16px;
-            --radius-xl: 20px;
-        }
-
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: #070a14;
-            color: var(--text-primary);
-            display: flex;
-            height: 100vh;
-            overflow: hidden;
-            -webkit-font-smoothing: antialiased;
-        }
-
-        /* ===== SIDEBAR ===== */
+        /* Map page chrome in the design-board light theme. The JS below is
+           unchanged from the previous build; only this presentation layer
+           and the sidebar markup were restyled. */
+        body { display: flex; height: 100vh; overflow: hidden; }
         #sidebar {
-            width: 380px;
-            height: 100vh;
-            background: var(--glass-bg);
-            backdrop-filter: blur(var(--glass-blur));
-            -webkit-backdrop-filter: blur(var(--glass-blur));
-            border-right: 1px solid var(--glass-border);
-            overflow-y: auto;
-            overflow-x: hidden;
-            flex-shrink: 0;
-            padding: 0;
-            z-index: 100;
-            scrollbar-width: thin;
-            scrollbar-color: rgba(255,255,255,0.1) transparent;
-        }
-        #sidebar::-webkit-scrollbar { width: 5px; }
-        #sidebar::-webkit-scrollbar-track { background: transparent; }
-        #sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
-
-        /* Header */
-        .sidebar-header {
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            padding: 20px 24px 16px;
-            background: var(--glass-bg);
-            backdrop-filter: blur(var(--glass-blur));
-            -webkit-backdrop-filter: blur(var(--glass-blur));
-            border-bottom: 1px solid var(--border-subtle);
-        }
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        .brand-icon {
-            width: 40px;
-            height: 40px;
-            background: var(--gradient);
-            border-radius: var(--radius-md);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.2em;
-            box-shadow: 0 4px 16px var(--accent-glow);
-        }
-        .brand-text h1 {
-            font-size: 1.15em;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            background: var(--gradient);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        .brand-text span {
-            font-size: 0.72em;
-            color: var(--text-muted);
-            font-weight: 400;
-        }
-
-        /* Sidebar content */
-        .sidebar-body {
-            padding: 16px 20px 24px;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-
-        /* ===== GLASS CARD ===== */
-        .glass-card {
-            background: var(--surface);
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius-lg);
-            padding: 16px;
-            transition: background 0.2s, border-color 0.2s;
-        }
-        .glass-card:hover {
-            background: var(--surface-hover);
-            border-color: rgba(255,255,255,0.1);
-        }
-
-        .card-header {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 12px;
-        }
-        .card-header-icon {
-            width: 28px;
-            height: 28px;
-            border-radius: var(--radius-sm);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.85em;
-            flex-shrink: 0;
-        }
-        .card-header-icon.purple { background: rgba(124,58,237,0.15); }
-        .card-header-icon.cyan { background: rgba(6,182,212,0.15); }
-        .card-header-icon.green { background: rgba(34,197,94,0.15); }
-        .card-header-icon.orange { background: rgba(249,115,22,0.15); }
-        .card-header-icon.red { background: rgba(239,68,68,0.15); }
-
-        .card-title {
-            font-size: 0.8em;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: var(--text-secondary);
-        }
-
-        /* ===== NO DATA BANNER ===== */
-        .banner {
-            background: linear-gradient(135deg, rgba(249,115,22,0.12), rgba(239,68,68,0.08));
-            border: 1px solid rgba(249,115,22,0.2);
-            border-radius: var(--radius-md);
-            padding: 14px;
-            font-size: 0.8em;
-            line-height: 1.6;
-            color: rgba(253, 186, 116, 0.9);
-        }
-        .banner a {
-            color: var(--accent-2);
-            font-weight: 600;
-            text-decoration: none;
-            border-bottom: 1px solid rgba(6,182,212,0.3);
-            transition: border-color 0.2s;
-        }
-        .banner a:hover { border-color: var(--accent-2); }
-
-        /* ===== FORM ELEMENTS ===== */
-        .form-group {
-            margin-bottom: 10px;
-        }
-        .form-group label {
-            display: block;
-            font-size: 0.72em;
-            font-weight: 500;
-            color: var(--text-muted);
-            margin-bottom: 6px;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-        }
-        .form-group input, .form-group select {
-            width: 100%;
-            padding: 10px 14px;
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-sm);
-            background: rgba(0,0,0,0.3);
-            color: var(--text-primary);
-            font-family: inherit;
-            font-size: 0.88em;
-            font-weight: 400;
-            transition: border-color 0.2s, box-shadow 0.2s;
-            outline: none;
-        }
-        .form-group input::placeholder { color: var(--text-muted); }
-        .form-group input:focus {
-            border-color: var(--accent);
-            box-shadow: 0 0 0 3px var(--accent-glow);
-        }
-        .form-group select {
-            width: 100%;
-            padding: 10px 14px;
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-sm);
-            background: rgba(0,0,0,0.3);
-            color: var(--text-primary);
-            font-family: inherit;
-            font-size: 0.88em;
-            font-weight: 400;
-            transition: border-color 0.2s, box-shadow 0.2s;
-            outline: none;
-            appearance: none;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 12px center;
-        }
-        .form-group select:focus {
-            border-color: var(--accent);
-            box-shadow: 0 0 0 3px var(--accent-glow);
-        }
-        .form-group select option {
-            background: #1a1d2e;
-            color: var(--text-primary);
-        }
-        .form-group select optgroup {
-            color: var(--text-muted);
-            font-weight: 600;
-            font-size: 0.9em;
-        }
-
-        /* ===== BUTTONS ===== */
-        .btn {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            width: 100%;
-            padding: 11px 16px;
-            border: none;
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            font-family: inherit;
-            font-size: 0.85em;
-            font-weight: 600;
-            transition: all 0.2s;
-            outline: none;
-            position: relative;
-            overflow: hidden;
-        }
-        .btn::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
-            opacity: 0;
-            transition: opacity 0.2s;
-        }
-        .btn:hover::after { opacity: 1; }
-
-        .btn-primary {
-            background: var(--gradient);
-            color: white;
-            box-shadow: 0 4px 20px var(--accent-glow);
-        }
-        .btn-primary:hover {
-            box-shadow: 0 6px 28px var(--accent-glow);
-            transform: translateY(-1px);
-        }
-
-        .btn-secondary {
-            background: var(--surface);
-            color: var(--text-primary);
-            border: 1px solid var(--glass-border);
-        }
-        .btn-secondary:hover {
-            background: var(--surface-hover);
-            border-color: rgba(255,255,255,0.12);
-        }
-
-        .btn-success {
-            background: linear-gradient(135deg, #059669, #10b981);
-            color: white;
-            box-shadow: 0 4px 20px rgba(16,185,129,0.3);
-        }
-        .btn-success:hover {
-            box-shadow: 0 6px 28px rgba(16,185,129,0.4);
-            transform: translateY(-1px);
-        }
-
-        .btn-ghost {
-            background: transparent;
-            color: var(--text-secondary);
-            border: 1px dashed var(--border-subtle);
-        }
-        .btn-ghost:hover {
-            color: var(--text-primary);
-            border-color: rgba(255,255,255,0.15);
-            background: var(--surface);
-        }
-
-        .btn-download {
-            background: var(--surface);
-            color: var(--text-primary);
-            border: 1px solid var(--glass-border);
-            text-decoration: none;
-            font-weight: 600;
-        }
-        .btn-download:hover {
-            background: var(--surface-hover);
-            border-color: var(--accent);
-            box-shadow: 0 4px 20px var(--accent-glow);
-        }
-
-        .btn-sm { padding: 8px 12px; font-size: 0.78em; }
-        .btn-group { display: flex; gap: 8px; }
-        .btn-group .btn { flex: 1; }
-
-        /* ===== TARGET INFO ===== */
-        .target-card {
-            background: linear-gradient(135deg, rgba(124,58,237,0.08), rgba(6,182,212,0.05));
-            border: 1px solid rgba(124,58,237,0.15);
-        }
-        .target-ssid {
-            font-size: 1.1em;
-            font-weight: 700;
-            background: var(--gradient);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 2px;
-        }
-        .target-detail {
-            font-size: 0.78em;
-            color: var(--text-muted);
-        }
-
-        /* ===== NETWORK LIST ===== */
-        .network-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 12px;
-            margin-bottom: 4px;
-            background: rgba(0,0,0,0.2);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .network-item:hover {
-            background: var(--surface-hover);
-            border-color: var(--accent);
-        }
-        .network-item .ssid {
-            font-weight: 600;
-            font-size: 0.85em;
-            color: var(--text-primary);
-        }
-        .network-item .signal {
-            font-size: 0.75em;
-            font-weight: 600;
-            padding: 2px 8px;
-            border-radius: 20px;
-        }
-        .signal.excellent { background: rgba(34,197,94,0.15); color: var(--green); }
-        .signal.good { background: rgba(234,179,8,0.15); color: var(--yellow); }
-        .signal.fair { background: rgba(249,115,22,0.15); color: var(--orange); }
-        .signal.weak { background: rgba(239,68,68,0.15); color: var(--red); }
-
-        /* ===== SCAN RESULTS ===== */
-        #scan-results {
-            max-height: 220px;
-            overflow-y: auto;
-            scrollbar-width: thin;
-            scrollbar-color: rgba(255,255,255,0.1) transparent;
-        }
-        .scan-entry {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 8px 10px;
-            margin-bottom: 3px;
-            background: rgba(0,0,0,0.2);
-            border-radius: var(--radius-sm);
-            font-size: 0.8em;
-            border: 1px solid var(--border-subtle);
-        }
-
-        /* ===== STATUS BAR ===== */
-        .status-bar {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 10px 14px;
-            background: rgba(0,0,0,0.3);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-sm);
-            font-size: 0.78em;
-            color: var(--text-secondary);
-            min-height: 40px;
-        }
-        .status-dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: var(--accent);
-            flex-shrink: 0;
-            animation: pulse 2s infinite;
-        }
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.4; }
-        }
-
-        /* ===== COVERAGE STATS ===== */
-        .coverage-badges {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-            margin-bottom: 12px;
-        }
-        .coverage-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 4px 10px;
-            border-radius: 20px;
-            font-size: 0.72em;
-            font-weight: 600;
-        }
-        /* Band colours are applied inline from METRIC_COLORS so the legend is
-           generated by the same source as the map fills. Hardcoding them here
-           is what previously let the two drift apart. */
-
-        .stat-row {
-            display: flex;
-            justify-content: space-between;
-            padding: 6px 0;
-            border-bottom: 1px solid var(--border-subtle);
-            font-size: 0.8em;
-        }
-        .stat-row:last-child { border-bottom: none; }
-        .stat-label { color: var(--text-muted); }
-        .stat-value { font-weight: 600; }
-
-        /* ===== LEGEND ===== */
-        .legend-bar {
-            height: 8px;
-            border-radius: 4px;
-            margin: 8px 0;
-            background: linear-gradient(to right, var(--red), var(--orange), var(--yellow), var(--green));
-        }
-        .legend-labels {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.7em;
-            color: var(--text-muted);
-        }
-
-        /* ===== MAP ===== */
-        #map {
-            flex: 1;
-            background: #070a14;
-        }
-        .leaflet-control-attribution {
-            background: var(--glass-bg) !important;
-            backdrop-filter: blur(12px) !important;
-            -webkit-backdrop-filter: blur(12px) !important;
-            border: 1px solid var(--glass-border) !important;
-            border-radius: var(--radius-sm) !important;
-            padding: 4px 8px !important;
-            font-size: 10px !important;
-            color: var(--text-muted) !important;
-        }
-        .leaflet-control-attribution a {
-            color: var(--text-secondary) !important;
-        }
-
-        /* ===== MOBILE MENU BUTTON ===== */
-        #menuBtn {
-            display: none;
-            position: fixed !important;
-            bottom: 24px;
-            right: 24px;
-            z-index: 99999 !important;
-            width: 52px;
-            height: 52px;
-            border-radius: 50%;
-            border: none;
-            background: var(--gradient);
-            color: white;
-            font-size: 1.3em;
-            cursor: pointer;
-            box-shadow: 0 8px 32px var(--accent-glow);
-            transition: transform 0.2s, box-shadow 0.2s;
-            pointer-events: auto !important;
-        }
-        #menuBtn:hover {
-            transform: scale(1.05);
-            box-shadow: 0 12px 40px var(--accent-glow);
-        }
-
-        /* ===== OVERLAY ===== */
-        .sidebar-overlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,0.5);
-            backdrop-filter: blur(4px);
-            z-index: 99997;
-        }
-
-        /* ===== MOBILE ===== */
-        @media (max-width: 900px) {
-            body { display: block; }
-            #map { height: 100vh; width: 100%; }
-            #sidebar {
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 85%;
-                max-width: 380px;
-                height: 100%;
-                transform: translateX(-100%);
-                transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-                z-index: 99998;
-                border-right: 1px solid var(--glass-border);
-                box-shadow: 20px 0 60px rgba(0,0,0,0.5);
-            }
-            #sidebar.open {
-                transform: translateX(0);
-            }
-            #menuBtn {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-            }
-            .sidebar-overlay.active { display: block; }
-        }
-
-        /* ===== LOADING SPINNER ===== */
-        .spinner {
-            display: inline-block;
-            width: 14px;
-            height: 14px;
-            border: 2px solid rgba(255,255,255,0.2);
-            border-top-color: var(--accent);
-            border-radius: 50%;
-            animation: spin 0.6s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-
-        /* ===== FAB (floating action buttons on map) ===== */
-        .map-fabs {
-            position: fixed;
-            bottom: 24px;
-            left: calc(50% + var(--map-inset) / 2);
-            transform: translateX(-50%);
-            z-index: 400;
-            display: flex;
-            gap: 8px;
-            padding: 8px;
-            background: var(--glass-bg);
-            backdrop-filter: blur(var(--glass-blur));
-            -webkit-backdrop-filter: blur(var(--glass-blur));
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius-xl);
-            box-shadow: 0 8px 40px rgba(0,0,0,0.4);
-        }
-        .map-fab {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            padding: 10px 16px;
-            border: none;
-            border-radius: var(--radius-md);
-            cursor: pointer;
-            font-family: inherit;
-            font-size: 0.82em;
-            font-weight: 600;
-            transition: all 0.2s;
-            white-space: nowrap;
-        }
-        .map-fab.primary {
-            background: var(--gradient);
-            color: white;
-            box-shadow: 0 4px 16px var(--accent-glow);
-        }
-        .map-fab.primary:hover {
-            box-shadow: 0 6px 24px var(--accent-glow);
-            transform: translateY(-1px);
-        }
-        .map-fab.success {
-            background: linear-gradient(135deg, #059669, #10b981);
-            color: white;
-        }
-        .map-fab.ghost {
-            background: var(--surface);
-            color: var(--text-secondary);
-            border: 1px solid var(--glass-border);
-        }
-        .map-fab.ghost:hover {
-            color: var(--text-primary);
-            background: var(--surface-hover);
-        }
-        @media (max-width: 900px) {
-            .map-fabs {
-                left: 16px;
-                right: 80px;
-                transform: none;
-                bottom: 24px;
-                overflow-x: auto;
-            }
-            .map-fab { padding: 8px 12px; font-size: 0.78em; }
-        }
-
-        /* ===== TOAST NOTIFICATION ===== */
-        .toast {
-            position: fixed;
-            top: 24px;
-            left: calc(50% + var(--map-inset) / 2);
-            transform: translateX(-50%) translateY(-100px);
-            /* Below the search (900) so a toast never paints over the open
-               suggestion list, but above the map controls it sits over. */
-            z-index: 800;
-            padding: 12px 20px;
-            background: var(--glass-bg);
-            backdrop-filter: blur(var(--glass-blur));
-            -webkit-backdrop-filter: blur(var(--glass-blur));
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius-md);
-            font-size: 0.85em;
-            color: var(--text-primary);
-            box-shadow: 0 8px 40px rgba(0,0,0,0.4);
-            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-            pointer-events: none;
-        }
-        .toast.show { transform: translateX(-50%) translateY(0); }
-
-        /* Custom Leaflet tile filter for dark mode */
-        .leaflet-tile-pane { filter: brightness(0.7) contrast(1.1) saturate(0.8); }
-        .leaflet-tile-pane.tile-normal { filter: none; }
-
-        /* ===== LAYER SWITCHER ===== */
-        .layer-switcher {
-            position: fixed;
-            top: 124px;
-            right: 24px;
-            z-index: 500;
-            display: flex;
-            gap: 4px;
-            padding: 5px;
-            background: var(--glass-bg);
-            backdrop-filter: blur(var(--glass-blur));
-            -webkit-backdrop-filter: blur(var(--glass-blur));
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius-lg);
-            box-shadow: 0 8px 40px rgba(0,0,0,0.4);
-        }
-        .layer-btn {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 3px;
-            padding: 8px 12px;
-            border: none;
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            font-family: inherit;
-            font-size: 0.65em;
-            font-weight: 500;
-            color: var(--text-muted);
-            background: transparent;
-            transition: all 0.2s;
-        }
-        .layer-btn:hover { color: var(--text-secondary); background: var(--surface); }
-        .layer-btn.active {
-            color: var(--text-primary);
-            background: var(--surface-hover);
-            border: 1px solid var(--glass-border);
-        }
-        .layer-btn .layer-icon { font-size: 1.6em; }
-
-        /* ===== COVERAGE METRIC TOGGLE (speed <-> signal) ===== */
-        .metric-toggle {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            margin-top: 8px;
-            padding: 4px;
-            background: var(--surface);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-md);
-        }
-        .metric-toggle-label {
-            font-size: 0.6em;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: var(--text-muted);
-            padding: 0 6px;
-            flex-shrink: 0;
-        }
-        .metric-btn {
-            flex: 1;
-            border: none;
-            background: transparent;
-            color: var(--text-muted);
-            font-family: inherit;
-            font-size: 0.7em;
-            font-weight: 600;
-            padding: 6px 8px;
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            transition: all 0.2s;
-            white-space: nowrap;
-        }
-        .metric-btn.active {
-            background: var(--accent);
-            color: #fff;
-        }
-        @media (max-width: 900px) {
-            /* right only: the top offset is set by the band layout further
-               down, which has to clear the full-width search field. */
-            .layer-switcher {
-                right: 12px;
-            }
-            .layer-btn { padding: 6px 8px; font-size: 0.6em; }
-        }
-
-        /* Every map overlay is centred on the map area, not the viewport.
-           #sidebar is a 380px flex sibling of #map, so the viewport's centre
-           sits 190px left of the map's centre: the search bar used to hang
-           over the sidebar and paint on top of it (z 900 vs the sidebar's
-           100) whenever the window was under ~1000px wide. */
-        :root { --map-inset: 0px; }
-        @media (min-width: 901px) {
-            :root { --map-inset: 380px; }
-        }
-
-        /* Vertical bands, so nothing lands on anything else:
-             24px  search (centred on the map)  [+ layer switcher when wide]
-             76px  toast  (centred, full width to itself)
-            124px  layer switcher, once the map is too narrow to fit it
-                   beside a 420px search bar */
-        .map-search, .toast, .map-fabs { left: calc(50% + var(--map-inset) / 2); }
-
-        @media (min-width: 1450px) {
-            /* The switcher is four buttons, ~300px wide. It only clears the
-               420px search bar above ~1450px; at 1366 they overlapped. */
-            .layer-switcher { top: 24px; }
-        }
-        @media (min-width: 901px) {
-            .toast { top: 76px; }
-        }
-        @media (max-width: 900px) {
-            .toast { top: 64px; }
-            .layer-switcher { top: 108px; }
-            /* Leaflet's own controls carry z-index 1000 and would paint over
-               both the full-width search field and its suggestion list, so
-               the zoom buttons move out of the top strip entirely. The
-               bottom-left is the one corner the FABs and menu button
-               leave free. */
-            .leaflet-top.leaflet-left { top: auto; bottom: 12px; }
-        }
-
-        /* Location search (top centre) */
-        .map-search {
-            position: fixed;
-            top: 24px;
-            left: calc(50% + var(--map-inset) / 2);
-            transform: translateX(-50%);
-            z-index: 900;
-            width: min(420px, calc(100vw - 48px));
-        }
-
-        /* Inside the app this started as a full-width field at top: 12px, which
-           read as clipped chrome and permanently stole the top of the map. It is
-           now a collapsed magnifier that expands on tap.
-
-           It sits top-right, not bottom-right: the bottom-right corner is
-           already crowded by the native menu button and the "Target: <network>"
-           label, and the WebView draws above both, so a control parked there
-           landed on top of the target label and looked broken. The top-right
-           corner is empty on every screen size.
-
-           Both this and .layer-switcher clear the status bar via
-           env(safe-area-inset-top) rather than assuming the page starts at 0.
-           That inset is only ever non-zero if the host draws the page edge to
-           edge (see viewport-fit=cover in the meta tag); where it is 0 the
-           calc() collapses to the same offset as before, so this cannot make
-           any layout worse than it already was.
-
-           The layer switcher gets the smaller offset and this sits BELOW it.
-           The switcher is a control you tap to change the basemap; search is
-           the thing you reach for mid-task, so the switcher anchoring the
-           column reads better and keeps the two from ever trading places. */
-        body.is-app {
-            --app-safe-top: env(safe-area-inset-top, 0px);
-            /* Measured from the switcher at runtime (see syncAppChromeOffsets)
-               so the search field cannot drift onto it if the button labels
-               or font size change. The literal is only the pre-measure value. */
-            --app-layer-h: 48px;
-        }
-        body.is-app .layer-switcher {
-            top: calc(12px + var(--app-safe-top));
-            right: 14px;
-            z-index: 901;
-        }
-        body.is-app .map-search {
-            top: calc(12px + var(--app-layer-h) + 10px + var(--app-safe-top));
-            bottom: auto;
-            left: auto;
-            right: 14px;
-            transform: none;
-            width: auto;
-            max-width: calc(100vw - 28px);
-        }
-        body.is-app .map-search .search-field {
-            width: 44px;
-            height: 44px;
-            padding: 0;
-            justify-content: center;
-            border-radius: 22px;
-            overflow: hidden;
-            cursor: pointer;
-            transition: width .22s ease, height .22s ease, padding .22s ease,
-                        border-radius .22s ease;
-        }
-        body.is-app .map-search.expanded .search-field {
-            width: min(420px, calc(100vw - 28px));
-            height: auto;
-            padding: 10px 14px;
-            justify-content: flex-start;
-            border-radius: var(--radius-lg);
-            cursor: text;
-        }
-        /* The collapsed state is *only* the icon. The input has to be hidden
-           outright, not just the clear button and spinner: with the field
-           squeezed to a 44px circle and overflow hidden, the placeholder text
-           did not disappear, it was clipped mid-glyph, so the button rendered as
-           a circle reading "Se". */
-        body.is-app .map-search:not(.expanded) #searchInput {
-            position: absolute;
-            opacity: 0;
-            pointer-events: none;
-            width: 0;
-            padding: 0;
-            border: 0;
-        }
-        body.is-app .map-search .search-icon { opacity: 0.85; }
-        /* The clear button and spinner only make sense once there is a field. */
-        body.is-app .map-search:not(.expanded) .search-clear,
-        body.is-app .map-search:not(.expanded) .search-spinner { display: none; }
-        /* Results open downward from a top-anchored field, so cap them against
-           the viewport bottom rather than the top. */
-        body.is-app .map-search.expanded .search-results { max-height: min(40vh, 300px); }
-        .search-field {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 14px;
-            background: var(--glass-bg);
-            backdrop-filter: blur(var(--glass-blur));
-            -webkit-backdrop-filter: blur(var(--glass-blur));
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius-lg);
-            box-shadow: 0 8px 40px rgba(0,0,0,0.4);
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-        .map-search.open .search-field {
-            border-color: var(--accent);
-            box-shadow: 0 8px 40px rgba(0,0,0,0.4), 0 0 0 3px var(--accent-glow);
-        }
-        .search-icon { font-size: 1.05em; line-height: 1; flex-shrink: 0; opacity: 0.6; display: inline-flex; align-items: center; }
-        #searchInput {
-            flex: 1;
-            min-width: 0;
-            border: none;
-            outline: none;
-            background: transparent;
-            color: var(--text-primary);
-            font-family: inherit;
-            font-size: 0.95em;
-        }
-        #searchInput::placeholder { color: var(--text-muted); }
-        /* We render our own clear button; suppress the native one so the
-           two do not sit side by side. */
-        #searchInput::-webkit-search-cancel-button,
-        #searchInput::-webkit-search-decoration { -webkit-appearance: none; display: none; }
-        .search-spinner {
-            width: 14px;
-            height: 14px;
-            flex-shrink: 0;
-            border: 2px solid var(--glass-border);
-            border-top-color: var(--accent);
-            border-radius: 50%;
-            display: none;
-            animation: searchSpin 0.7s linear infinite;
-        }
-        .map-search.loading .search-spinner { display: block; }
-        .search-clear {
-            flex-shrink: 0;
-            border: none;
-            background: transparent;
-            color: var(--text-muted);
-            cursor: pointer;
-            font-size: 1.1em;
-            line-height: 1;
-            padding: 2px 4px;
-            display: none;
-            font-family: inherit;
-        }
-        .map-search.has-text .search-clear { display: block; }
-        .search-clear:hover { color: var(--text-primary); }
-        @keyframes searchSpin { to { transform: rotate(360deg); } }
-
-        .search-results {
-            display: none;
-            margin-top: 6px;
-            padding: 6px;
-            max-height: min(52vh, 380px);
-            overflow-y: auto;
-            background: var(--glass-bg);
-            backdrop-filter: blur(var(--glass-blur));
-            -webkit-backdrop-filter: blur(var(--glass-blur));
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius-lg);
-            box-shadow: 0 8px 40px rgba(0,0,0,0.4);
-            scrollbar-width: thin;
-        }
-        .map-search.open .search-results { display: block; }
-        .search-item {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 9px 10px;
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            color: var(--text-secondary);
-            font-size: 0.85em;
-            line-height: 1.3;
-        }
-        .search-item:hover,
-        .search-item.active { background: var(--surface-hover); color: var(--text-primary); }
-        .search-item .pin { flex-shrink: 0; font-size: 1em; opacity: 0.75; }
-        .search-item .label { flex: 1; min-width: 0; }
-        .search-item .kind {
-            flex-shrink: 0;
-            font-size: 0.8em;
-            color: var(--text-muted);
-            text-transform: capitalize;
-        }
-        .search-empty {
-            padding: 12px 10px;
-            font-size: 0.85em;
-            color: var(--text-muted);
-            text-align: center;
-        }
-        @media (max-width: 900px) {
-            .map-search { top: 12px; width: calc(100vw - 24px); }
-        }
+            width: 340px; flex-shrink: 0; height: 100vh; overflow-y: auto;
+            background: #fff; border-right: 1px solid var(--border);
+            padding: 20px 24px 24px; z-index: 100; display: flex; flex-direction: column; gap: 16px;
+        }
+        .sidebar-header { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+        .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+        .brand-icon { width: 40px; height: 40px; background: var(--primary); color: #fff; border-radius: var(--radius); display: flex; align-items: center; justify-content: center; font-size: 20px; }
+        .brand-text h1 { font-size: 22px; margin: 0; }
+        .brand-text span { color: var(--muted); font-size: 13px; }
+        .sidebar-body { display: flex; flex-direction: column; gap: 16px; }
+        .banner { border: 1px solid var(--border); border-left: 4px solid var(--primary); background: var(--primary-soft); border-radius: var(--radius); padding: 12px 14px; font-size: 14px; }
+        .btn { min-height: 48px; }
+        .btn-secondary { border: 1px solid var(--border); background: #fff; color: var(--ink); }
+        .btn-ghost { border: 1px solid var(--border); background: #fff; color: var(--ink); }
+        .btn-success { background: var(--primary); border: 1px solid var(--primary); color: #fff; }
+        .btn-sm { min-height: 44px; padding: 0 16px; font-size: 14px; }
+        .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+        .glass-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; background: #fff; }
+        .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+        .card-header-icon { width: 28px; height: 28px; border-radius: 8px; background: var(--primary-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; }
+        .card-title { font-weight: 700; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+        .form-group label { font-weight: 600; font-size: 14px; }
+        .form-group input, .form-group select { min-height: 46px; border: 1px solid var(--border); border-radius: var(--radius); padding: 0 12px; font: inherit; background: #fff; }
+        .target-ssid { font-weight: 700; font-size: 18px; }
+        .target-detail { color: var(--muted); font-size: 14px; }
+        .metric-toggle { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+        .metric-toggle-label { font-weight: 600; font-size: 14px; }
+        .metric-btn { min-height: 44px; padding: 0 16px; border-radius: var(--radius); border: 1px solid var(--border); background: #fff; font-weight: 700; cursor: pointer; }
+        .metric-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .status-bar { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); display: inline-block; }
+        .legend-bar { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #ea580c, #fcd34d, #60a5fa, #1d4ed8); }
+        .legend-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+        #map { flex: 1; height: 100vh; }
+        .map-search { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); z-index: 900; }
+        .search-field { position: relative; display: flex; align-items: center; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+        .search-icon { padding: 0 10px; color: var(--muted); }
+        #searchInput { flex: 1; border: 0; min-height: 46px; padding: 0 12px; font: inherit; }
+        #searchInput:focus { outline: none; }
+        .search-clear { border: 0; background: none; padding: 0 12px; cursor: pointer; color: var(--muted); }
+        .search-spinner { display: none; }
+        .search-results { margin-top: 8px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+        .search-results:empty { display: none; }
+        #menuBtn { display: none; position: fixed; top: 16px; left: 16px; z-index: 950; min-width: 48px; min-height: 48px; border-radius: var(--radius); border: 1px solid var(--border); background: #fff; font-size: 20px; cursor: pointer; }
+        .layer-switcher { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 900; display: flex; gap: 8px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px; box-shadow: var(--shadow); }
+        .layer-btn { min-height: 44px; padding: 0 14px; border: 1px solid transparent; border-radius: 10px; background: none; font-weight: 600; cursor: pointer; color: var(--muted); }
+        .layer-btn.active { background: var(--primary-soft); color: var(--primary); }
+        .toast { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--radius); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 1000; }
+        .toast.show { opacity: 1; }
+        .sidebar-overlay { display: none; }
+        @media (max-width: 760px) {
+            #sidebar { position: fixed; left: 0; top: 0; transform: translateX(-105%); transition: transform .2s; box-shadow: var(--shadow); }
+            #sidebar.open { transform: none; }
+            .sidebar-overlay.active { display: block; position: fixed; inset: 0; background: rgba(17,24,39,.35); z-index: 90; }
+            #menuBtn { display: block; }
+        }
+        body.is-app .map-search { top: 8px; }
+        body.is-app .layer-switcher { bottom: 8px; }
+        body.is-app #map { height: 100dvh; }
+        .map-nav { display: flex; gap: 20px; align-items: center; padding: 0 4px 12px; border-bottom: 1px solid var(--border); }
+        .map-nav a { color: var(--ink); text-decoration: none; }
+        .map-nav a:hover { color: var(--primary); }
+        .legend-inline { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+        .legend-inline span { display: flex; gap: 6px; align-items: center; }
+        .legend-inline i { width: 12px; height: 12px; border-radius: 2px; }
     </style>
 </head>
 <body>
     <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
-
-    <div id="sidebar">
+    <aside id="sidebar">
         <div class="sidebar-header">
-            <div class="brand">
-                <div class="brand-icon">&#128225;</div>
-                <div class="brand-text">
-                    <h1>NetRange</h1>
-                    <span>Coverage Mapper</span>
-                </div>
-            </div>
+            <a class="brand" href="/"><div class="brand-icon">&#128225;</div>
+            <div class="brand-text"><h1>NetRange</h1><span>Coverage</span></div></a>
         </div>
-
+        <nav class="map-nav" aria-label="Primary">
+            <a href="/">Home</a>
+            <a href="/dashboard">Analytics</a>
+            <a href="/owner/login">For owners</a>
+        </nav>
         <div class="sidebar-body">
-            <!-- Banner -->
             <div class="banner" id="noDataBanner">
                 <strong>Browsers can't scan WiFi.</strong>
-                <a href="https://netrange.ashonlogist.website/download/netrange.apk" target="_blank" rel="noopener">Download the Android app</a> to collect scans — they sync here automatically. Then pick your SSID and generate the coverage map.
+                <a href="/download/netrange.apk">Download the Android app</a> to collect scans — they sync here automatically. Then pick your SSID and generate the coverage map.
             </div>
+            <a class="btn btn-primary btn-download" href="/download/netrange.apk" target="_blank" rel="noopener">&#11015; Get the Android App</a>
 
-            <!-- Download -->
-            <a class="btn btn-download" href="https://netrange.ashonlogist.website/download/netrange.apk" target="_blank" rel="noopener">
-                &#11015; Get the Android App
-            </a>
-
-            <!-- Target Network -->
             <div class="glass-card target-card" id="targetInfo">
                 <div class="target-ssid" id="targetSsid">Detecting server network...</div>
                 <div class="target-detail" id="targetDetail">This shows the server's WiFi. If accessing remotely, enter your SSID below.</div>
             </div>
 
-            <!-- Location Card -->
             <div class="glass-card">
-                <div class="card-header">
-                    <div class="card-header-icon cyan">&#128205;</div>
-                    <span class="card-title">Location</span>
-                </div>
-                <div class="form-group">
-                    <label>Latitude</label>
-                    <input type="number" id="lat" step="any" placeholder="6.5244">
-                </div>
-                <div class="form-group">
-                    <label>Longitude</label>
-                    <input type="number" id="lon" step="any" placeholder="3.3792">
-                </div>
-                <button class="btn btn-secondary btn-sm" onclick="autoLocation()">Auto-detect Location</button>
+                <div class="card-header"><div class="card-header-icon">&#128205;</div><span class="card-title">Location</span></div>
+                <div class="form-group"><label for="lat">Latitude</label><input type="number" id="lat" step="any" placeholder="5.6037"></div>
+                <div class="form-group"><label for="lon">Longitude</label><input type="number" id="lon" step="any" placeholder="-0.1870"></div>
+                <button class="btn btn-secondary btn-sm" onclick="autoLocation()">Auto-detect location</button>
             </div>
 
-            <!-- Network Card -->
             <div class="glass-card">
-                <div class="card-header">
-                    <div class="card-header-icon purple">&#128225;</div>
-                    <span class="card-title">Network</span>
+                <div class="card-header"><div class="card-header-icon">&#128225;</div><span class="card-title">Network</span></div>
+                <div class="form-group"><label for="networkSelector">Select Network</label>
+                    <select id="networkSelector" onchange="onNetworkChange(this.value)"><option value="">Loading networks...</option></select>
                 </div>
-                <div class="form-group">
-                    <label>Select Network</label>
-                    <select id="networkSelector" onchange="onNetworkChange(this.value)">
-                        <option value="">Loading networks...</option>
-                    </select>
+                <div class="form-group"><label for="targetSsidFilter">SSID (manual override)</label>
+                    <input type="text" id="targetSsidFilter" placeholder="e.g. Campus-WiFi" oninput="document.getElementById('networkSelector').value=''">
                 </div>
-                <div class="form-group">
-                    <label>SSID (manual override)</label>
-                    <input type="text" id="targetSsidFilter" placeholder="e.g. Telecel" oninput="document.getElementById('networkSelector').value=''">
-                </div>
-                <button class="btn btn-secondary btn-sm" onclick="loadAvailableNetworks()" style="width:100%;margin-bottom:8px">Refresh Network List</button>
+                <button class="btn btn-secondary btn-sm" onclick="loadAvailableNetworks()" style="width:100%">Refresh Network List</button>
                 <div id="networkList" style="display:none; margin-top:10px;"></div>
             </div>
 
-            <!-- Coverage Card -->
             <div class="glass-card">
-                <div class="card-header">
-                    <div class="card-header-icon green">&#127758;</div>
-                    <span class="card-title">Coverage Map</span>
-                </div>
+                <div class="card-header"><div class="card-header-icon">&#127758;</div><span class="card-title">Coverage</span></div>
                 <div class="btn-group">
-                    <button class="btn btn-success btn-sm" onclick="generateCoverage()">Generate Map</button>
-                    <button class="btn btn-ghost btn-sm" onclick="clearCoverage()">Clear</button>
+                    <button class="btn btn-success" onclick="generateCoverage()">Generate map</button>
+                    <button class="btn btn-ghost" onclick="clearCoverage()">Clear</button>
                 </div>
                 <div class="metric-toggle" role="group" aria-label="Colour coverage by">
-                    <span class="metric-toggle-label">Colour by</span>
-                    <button class="metric-btn active" data-metric="speed" onclick="setCoverageMetric('speed')">
-                        Speed
-                    </button>
-                    <button class="metric-btn" data-metric="signal" onclick="setCoverageMetric('signal')">
-                        Signal
-                    </button>
+                    <span class="metric-toggle-label">Colour by:</span>
+                    <button class="metric-btn active" data-metric="speed" onclick="setCoverageMetric('speed')">Speed</button>
+                    <button class="metric-btn" data-metric="signal" onclick="setCoverageMetric('signal')">Signal</button>
                 </div>
-                <div id="status" class="status-bar" style="margin-top:12px">
-                    <span class="status-dot"></span>
-                    <span id="statusText">Ready</span>
+                <p class="muted" style="margin-top:12px">Layers: Heatmap · Contours · Mesh · Readings</p>
+                <div class="legend-inline" style="margin-top:8px">
+                    <span><i style="background:#1d4ed8"></i>Strong</span>
+                    <span><i style="background:#60a5fa"></i>Good</span>
+                    <span><i style="background:#fcd34d"></i>Fair</span>
+                    <span><i style="background:#ea580c"></i>Weak</span>
                 </div>
+                <div id="status" class="status-bar" style="margin-top:12px"><span class="status-dot"></span><span id="statusText">Ready</span></div>
             </div>
 
-            <!-- Coverage Stats -->
             <div id="coverage-stats-card" style="display:none" class="glass-card">
-                <div class="card-header">
-                    <div class="card-header-icon orange">&#128202;</div>
-                    <span class="card-title">Coverage Statistics</span>
-                </div>
+                <div class="card-header"><div class="card-header-icon">&#128202;</div><span class="card-title">Coverage Statistics</span></div>
                 <div id="coverage-summary" class="coverage-badges"></div>
                 <div id="coverage-stats"></div>
             </div>
 
-            <!-- Scan Log -->
             <div class="glass-card">
-                <div class="card-header">
-                    <div class="card-header-icon red">&#128196;</div>
-                    <span class="card-title">Scan Log</span>
-                </div>
+                <div class="card-header"><div class="card-header-icon">&#128196;</div><span class="card-title">Scan Log</span></div>
                 <div id="scan-results"></div>
-                <div class="stats" id="stats" style="font-size:0.75em;color:var(--text-muted);margin-top:6px"></div>
+                <div class="stats" id="stats" style="font-size:0.75em;color:var(--muted);margin-top:6px"></div>
             </div>
 
-            <!-- Legend -->
             <div class="glass-card">
-                <div class="card-header">
-                    <div class="card-header-icon cyan">&#127912;</div>
-                    <span class="card-title">Signal Legend</span>
-                </div>
+                <div class="card-header"><div class="card-header-icon">&#127912;</div><span class="card-title">Signal Legend</span></div>
                 <div class="legend-bar"></div>
-                <div class="legend-labels">
-                    <span>Weak (-80 dBm)</span>
-                    <span>Excellent (-30 dBm)</span>
-                </div>
-            </div>
-
-            <!-- Ad -->
-            <div class="glass-card" style="text-align:center;border-color:rgba(124,58,237,0.15);background:rgba(124,58,237,0.04);">
-                <div style="font-size:0.6em;font-weight:700;color:var(--text-muted);letter-spacing:0.08em;margin-bottom:4px;">SPONSORED</div>
-                <div style="font-size:0.82em;font-weight:600;color:var(--accent);">Coverage data powered by NetRange</div>
-                <div style="font-size:0.7em;color:var(--text-muted);margin-top:4px;">Open-source network mapping for everyone</div>
+                <div class="legend-labels"><span>Weak (-80 dBm)</span><span>Excellent (-30 dBm)</span></div>
             </div>
         </div>
-    </div>
+    </aside>
 
     <div id="map"></div>
 
     <div class="map-search" id="mapSearch">
         <div class="search-field">
-            <!-- Inline SVG, not the 🔍 emoji. Android renders that as a
-                 full-colour emoji glyph which ignores the surrounding styling
-                 and, shrunk into a 44px circle, looked like a sticker. A
-                 stroke icon inherits currentColor and matches the rest of the
-                 chrome. -->
-            <span class="search-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none"
-                     stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                     stroke-linejoin="round">
-                    <circle cx="11" cy="11" r="7"></circle>
-                    <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
-                </svg>
-            </span>
-            <input
-                id="searchInput"
-                type="search"
-                placeholder="Search for a location"
-                autocomplete="off"
-                autocorrect="off"
-                spellcheck="false"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-expanded="false"
-                aria-controls="searchResults"
-            />
+            <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg></span>
+            <input id="searchInput" type="search" placeholder="Search a place" autocomplete="off" autocorrect="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchResults">
             <div class="search-spinner" aria-hidden="true"></div>
             <button class="search-clear" id="searchClear" type="button" aria-label="Clear search">&#10005;</button>
         </div>
@@ -1151,22 +184,10 @@
     <button id="menuBtn" onclick="toggleSidebar()" aria-label="Open menu">&#9776;</button>
 
     <div class="layer-switcher">
-        <button class="layer-btn active" data-layer="streets" onclick="switchLayer('streets')">
-            <span class="layer-icon">&#128739;</span>
-            Streets
-        </button>
-        <button class="layer-btn" data-layer="satellite" onclick="switchLayer('satellite')">
-            <span class="layer-icon">&#128752;</span>
-            Satellite
-        </button>
-        <button class="layer-btn" data-layer="terrain" onclick="switchLayer('terrain')">
-            <span class="layer-icon">&#9968;</span>
-            Terrain
-        </button>
-        <button class="layer-btn" data-layer="dark" onclick="switchLayer('dark')">
-            <span class="layer-icon">&#127769;</span>
-            Dark
-        </button>
+        <button class="layer-btn active" data-layer="streets" onclick="switchLayer('streets')">Streets</button>
+        <button class="layer-btn" data-layer="satellite" onclick="switchLayer('satellite')">Satellite</button>
+        <button class="layer-btn" data-layer="terrain" onclick="switchLayer('terrain')">Terrain</button>
+        <button class="layer-btn" data-layer="dark" onclick="switchLayer('dark')">Dark</button>
     </div>
 
     <div class="toast" id="toast"></div>

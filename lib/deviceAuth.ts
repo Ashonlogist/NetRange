@@ -102,3 +102,22 @@ export async function postScan(
   const fresh = await getDeviceToken(apiUrl, deviceId);
   return send(fresh);
 }
+
+/**
+ * Delete every scan this device contributed (app: "Delete my data").
+ *
+ * The device_id is taken from the validated token server-side, so the body
+ * carries nothing the server needs to trust. Returns the response so the
+ * screen can tell "deleted N" from a failure.
+ */
+export async function deleteMyData(apiUrl: string, deviceId: string): Promise<Response> {
+  const token = await getDeviceToken(apiUrl, deviceId);
+  return fetch(`${apiUrl}/api/my-data`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({}),
+  });
+}

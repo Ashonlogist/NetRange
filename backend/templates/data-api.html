@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}NetRange — Data &amp; API{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="grid">
+    <div class="col-wide"><h1>Data &amp; API</h1></div>
+
+    <section class="col">
+      <h2>Export</h2>
+      <form id="export-form" style="display:flex;flex-direction:column;gap:16px">
+        <div class="field">
+          <label for="export-format">Format</label>
+          <select id="export-format" name="format">
+            <option value="json">JSON</option>
+            <option value="csv">CSV</option>
+            <option value="geojson">GeoJSON</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="export-grouping">Grouping</label>
+          <select id="export-grouping" name="aggregate">
+            <option value="false">Raw readings</option>
+            <option value="true">Aggregated cells</option>
+          </select>
+        </div>
+        <button class="btn" type="submit">Download export</button>
+        <p class="muted">Exports use the dashboard sign-in. Aggregated cells are
+        suppressed below {{ k if k is defined else 3 }} contributors per cell;
+        raw readings are an internal debugging export only.</p>
+      </form>
+    </section>
+
+    <section class="col">
+      <h2>Snapshot</h2>
+      <form id="snapshot-form" style="display:flex;flex-direction:column;gap:16px">
+        <div class="field">
+          <label for="snapshot-format">Format</label>
+          <select id="snapshot-format" name="format">
+            <option value="geojson">GeoJSON</option>
+            <option value="csv">CSV</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="snapshot-start">Start date</label>
+          <input id="snapshot-start" name="start" type="date">
+        </div>
+        <div class="field">
+          <label for="snapshot-end">End date</label>
+          <input id="snapshot-end" name="end" type="date">
+        </div>
+        <button class="btn" type="submit">Create snapshot</button>
+        <p class="muted">Snapshots need an API key. Request access first, then call
+        <code class="mono">/api/snapshot?key=…&amp;start=…&amp;end=…</code>.</p>
+      </form>
+    </section>
+
+    <section class="col">
+      <h2>API (key required)</h2>
+      <div class="row">
+        <span><b>/api/data/coverage</b><br><small>Aggregated coverage cells</small></span>
+        <span class="action">GET</span>
+      </div>
+      <div class="row">
+        <span><b>/api/data/carriers</b><br><small>Per-carrier comparison</small></span>
+        <span class="action">GET</span>
+      </div>
+      <p style="margin-top:16px"><a class="btn btn-ghost" href="/get-access">Request access</a></p>
+    </section>
+
+    <section class="col">
+      <h2>Website widget</h2>
+      <div class="row">
+        <span><b>/widget.js</b><br><small>Consent prompt for your site</small></span>
+        <span class="action"></span>
+      </div>
+      <div class="row">
+        <span><b>/api/widget-scan</b><br><small>Receives visitor readings</small></span>
+        <span class="action">POST</span>
+      </div>
+      <p style="margin-top:16px"><a class="btn btn-ghost" href="/widget-consent">Preview consent prompt</a></p>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('export-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var q = new URLSearchParams({
+      format: document.getElementById('export-format').value,
+      aggregate: document.getElementById('export-grouping').value
+    });
+    window.location.href = '/api/export?' + q.toString();
+  });
+  document.getElementById('snapshot-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var q = new URLSearchParams({ format: document.getElementById('snapshot-format').value });
+    var start = document.getElementById('snapshot-start').value;
+    var end = document.getElementById('snapshot-end').value;
+    if (start) q.set('start', start);
+    if (end) q.set('end', end);
+    window.location.href = '/api/snapshot?' + q.toString();
+  });
+</script>
+{% endblock %}

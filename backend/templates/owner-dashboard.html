@@ -1,220 +1,136 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Your Sites &middot; NetRange</title>
-    <style>
-:root{--bg:#070a14;--panel:rgba(255,255,255,.04);--border:rgba(255,255,255,.09);
---text:rgba(255,255,255,.95);--dim:rgba(255,255,255,.6);--faint:rgba(255,255,255,.35);
---accent:#7c3aed;--accent2:#06b6d4;--grad:linear-gradient(135deg,#7c3aed,#06b6d4);
---danger:#f43f5e;--ok:#22c55e;}
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);
-color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;padding:0 0 80px}
-.wrap{max-width:860px;margin:0 auto;padding:0 20px}
-header.nav{display:flex;align-items:center;justify-content:space-between;
-padding:22px 0;margin-bottom:34px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.05em;text-decoration:none;color:var(--text)}
-.brand .ic{font-size:1.25em}
-h1{font-size:1.9em;font-weight:700;letter-spacing:-.02em;margin-bottom:8px}
-h2{font-size:1.15em;font-weight:600;margin:30px 0 12px}
-p.lede{color:var(--dim);font-size:1.02em;line-height:1.6;margin-bottom:26px}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:18px}
-label{display:block;font-size:.82em;font-weight:600;margin:14px 0 6px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
-input[type=text],input[type=password],input[type=email]{width:100%;padding:11px 13px;background:rgba(0,0,0,.3);
-border:1px solid var(--border);border-radius:9px;color:var(--text);font:inherit}
-input:focus{outline:2px solid var(--accent2);outline-offset:1px;border-color:transparent}
-button,.btn{padding:11px 22px;background:var(--grad);color:#fff;border:none;border-radius:9px;
-font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
-button:hover,.btn:hover{filter:brightness(1.1)}
-.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
-.btn.danger{background:transparent;border:1px solid var(--border);color:var(--danger)}
-.err{background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.4);color:#fda4af;
-padding:11px 14px;border-radius:9px;margin-bottom:18px;font-size:.94em}
-.note{background:rgba(6,182,212,.07);border:1px solid rgba(6,182,212,.28);color:#a5f3fc;
-padding:13px 16px;border-radius:9px;font-size:.9em;line-height:1.55;margin:18px 0}
-.note.warn{background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.35);color:#fcd34d}
-code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em}
-pre{background:rgba(0,0,0,.45);border:1px solid var(--border);border-radius:9px;padding:14px;
-overflow-x:auto;font-size:.82em;line-height:1.5;white-space:pre-wrap;word-break:break-all}
-table{width:100%;border-collapse:collapse;font-size:.92em}
-th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border)}
-th{color:var(--faint);font-size:.78em;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
-.tag{display:inline-block;padding:3px 9px;border-radius:20px;font-size:.74em;font-weight:600;
-background:rgba(34,197,94,.14);color:#86efac;border:1px solid rgba(34,197,94,.3)}
-.tag.off{background:rgba(255,255,255,.06);color:var(--faint);border-color:var(--border)}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.spread{justify-content:space-between}
-.muted{color:var(--dim)}.faint{color:var(--faint)}
-.small{font-size:.86em}
-ul.ticks{list-style:none;margin:12px 0 0}
-ul.ticks li{padding-left:24px;position:relative;margin-bottom:9px;color:var(--dim);line-height:1.55;font-size:.94em}
-ul.ticks li::before{content:"\2713";position:absolute;left:0;color:#22c55e;font-weight:700}
-footer{color:var(--faint);font-size:.85em;text-align:center;margin-top:44px;line-height:1.7}
-footer a{color:var(--dim)}
-    </style>
-</head>
-<body>
+{% extends "base.html" %}
+{% block title %}NetRange — Your network{% endblock %}
+{% block content %}
 <div class="wrap">
-    <header class="nav">
-        <a class="brand" href="/"><span class="ic">&#128225;</span> NetRange</a>
-        <div class="row">
-            <a class="btn ghost" href="/get-access">Get Access</a>
-            <form method="post" action="/owner/logout">
-                <input type="hidden" name="csrf_token" value="{{ csrf }}">
-                <button class="btn ghost" type="submit">Sign out</button>
-            </form>
-        </div>
-    </header>
-
-    <h1>Your sites</h1>
-    <p class="lede">Coverage reported by visitors who tapped Allow on your site's widget.
-        You see only data tied to the domains registered here.</p>
-
-    {% if error %}<div class="err">{{ error }}</div>{% endif %}
-
-    <div class="note">
-        Every figure below is k-anonymized: a location is shown only once at least
-        {{ min_contributors }} independent visitors have contributed to it. Cells with fewer
-        contributors are withheld entirely rather than rounded, because a single person's
-        connection at a known address is identifying.
+  <div class="grid">
+    <div class="col-wide">
+      <h1>Your network</h1>
+      {% if error %}<div class="alert" role="alert" style="margin-top:16px">{{ error }}</div>{% endif %}
     </div>
-
-    {% if not sites %}
-        <div class="card">
-            <h2 style="margin-top:0">No sites yet</h2>
-            <p class="muted">Register a domain to get your embed snippet.</p>
-        </div>
-    {% endif %}
-
+    {% set total_samples = 0 %}
+    {% set total_weak = 0 %}
     {% for site in sites %}
-    <div class="card">
-        <div class="row spread">
-            <div>
-                <h2 style="margin:0">{{ site.label or site.domain }}</h2>
-                <p class="faint small mono" style="margin-top:4px">{{ site.domain }}</p>
-            </div>
-            {% if site.verification_status != 'verified' %}
-                <span class="tag off">Not verified</span>
-            {% elif site.sms_reporting_enabled %}
-                <span class="tag">SMS reporting on</span>
-            {% else %}
-                <span class="tag off">SMS reporting off</span>
-            {% endif %}
-        </div>
-
-        {% if site.verification_status != 'verified' %}
-        <h2 style="margin-top:20px">Verify you control {{ site.domain }}</h2>
-        <p class="small muted">Until this is done the widget on
-            <span class="mono">{{ site.domain }}</span> collects nothing, and the server
-            refuses reports from it. That is deliberate: it stops any approved account
-            from registering someone else's domain and receiving their visitors'
-            data.</p>
-        {% if site.verification_token %}
-            <p class="small">Add this TXT record in your DNS zone, then check again.
-                DNS changes can take a few minutes to appear.</p>
-            <pre>{{ verification_txt_name(site.domain) }}  TXT  "{{ site.verification_token }}"</pre>
-            <form method="post" action="/owner/sites/{{ site.id }}/verify">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn">Check DNS now</button>
-            </form>
-        {% else %}
-            <form method="post" action="/owner/sites/{{ site.id }}/verify/start">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn">Start verification</button>
-            </form>
-        {% endif %}
-        <p class="faint small">You need DNS control of the domain to do this. If your
-            network is run by a provider who will not add a record, email
-            netrange@ashonlogist.website and it can be verified by hand.</p>
-        {% else %}
-        <label style="margin-top:20px">Embed this on {{ site.domain }}</label>
-        <pre>&lt;script src="{{ widget_js_url }}" async&gt;&lt;/script&gt;</pre>
-        <p class="faint small">Put it anywhere in your page. Visitors see a one-time consent
-            prompt; nothing is sent unless they tap Allow.</p>
-        {% endif %}
-
-        <h2>Reported coverage</h2>
-        {% if stats[site.id] and stats[site.id].cells %}
-            <p class="small muted">{{ stats[site.id].reports }} report(s) received,
-                {{ stats[site.id].cells|length }} cell(s) published after suppression.</p>
-            <table>
-                <tr><th>Location</th><th>Cell average</th><th>Contributors</th></tr>
-                {% for c in stats[site.id].cells %}
-                <tr>
-                    <td>{{ c.location_name or "%.4f, %.4f"|format(c.lat, c.lon) }}</td>
-                    <td>{{ c.signal_dbm_avg }} dBm</td>
-                    <td>{{ c.device_count }}</td>
-                </tr>
-                {% endfor %}
-            </table>
-        {% elif stats[site.id] and stats[site.id].reports %}
-            <p class="small muted">{{ stats[site.id].reports }} report(s) received, but no cell
-                has reached {{ min_contributors }} independent contributors yet, so nothing is
-                published. This is the suppression rule working, not a bug.</p>
-        {% else %}
-            <p class="small muted">No reports yet.</p>
-        {% endif %}
-
-        <h2>SMS reporting</h2>
-        <p class="small muted">SMS reports about <strong>{{ site.sms_carrier or 'your carrier' }}</strong>
-            can optionally be attributed to this site.</p>
-        {% if not site.sms_carrier %}
-            <p class="small faint">Set a carrier on this site before enabling attribution.
-                Until then, SMS reports still feed the public aggregate but are not
-                attributed to any owner.</p>
-        {% endif %}
-        <form method="post" action="/owner/sites/{{ site.id }}/sms">
-            <input type="hidden" name="csrf_token" value="{{ csrf }}">
-            <input type="hidden" name="enabled" value="{{ '0' if site.sms_reporting_enabled else '1' }}">
-            <button type="submit" class="{{ 'btn danger' if site.sms_reporting_enabled else '' }}">
-                {{ 'Turn SMS reporting off' if site.sms_reporting_enabled else 'Turn SMS reporting on' }}
-            </button>
-        </form>
-        <p class="faint small" style="margin-top:10px">
-            Turning this <em>off</em> stops those reports appearing in your dashboard and stops
-            them being bundled for you. It does <em>not</em> stop them being collected, and it
-            does not delete reports already received. Collection is not something a single site
-            owner should be able to switch off for the network-wide map, which is why this
-            toggle is display-only. Ask us if you need a report deleted.
-        </p>
-    </div>
+      {% set st = stats.get(site.id, {}) %}
+      {% set total_samples = total_samples + st.get('reports', 0) %}
     {% endfor %}
+    <div class="stat-card col-narrow"><span class="stat-label">Samples</span><div class="stat-value">{{ total_samples }}</div></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Weak spots</span><div class="stat-value" id="weak-count">—</div></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Devices</span><div class="stat-value">—</div></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Coverage</span><div class="stat-value">—</div></div>
 
-    <div class="card">
-        <h2 style="margin-top:0">Add another site</h2>
-        <form method="post" action="/owner/sites">
-            <input type="hidden" name="csrf_token" value="{{ csrf }}">
-            <label for="d">Domain</label>
-            <input id="d" type="text" name="domain" placeholder="volta.example.com" required>
-            <label for="l">Label</label>
-            <input id="l" type="text" name="label" placeholder="Volta Hall WiFi">
-
-            <label for="loc">Where is it?</label>
-            <input id="loc" type="text" name="location"
-                   placeholder="Paste a Google Maps link, or 5.6037, -0.1870">
-            <p class="faint small">Only needed if you want SMS reports. This is what
-                stops your dashboard being shown a subscriber's signal from across
-                town, or from a competitor on the same network. Leave it blank and
-                you get widget reports only.</p>
-
-            <label for="car">Mobile network you serve</label>
-            <input id="car" type="text" name="carrier" list="ghana-carriers"
-                   placeholder="MTN">
-            <datalist id="ghana-carriers">
-                {% for c in ghana_carriers %}<option value="{{ c }}">{% endfor %}
-            </datalist>
-            <p class="faint small">SMS reports are matched on operator, so this must be
-                the network your subscribers actually use.</p>
-
-            <div style="margin-top:20px"><button type="submit">Register site</button></div>
+    <section class="col">
+      <h2>Sites and verification</h2>
+      {% if not sites %}
+      <p class="muted">No sites yet. Add the domain where your network is used.</p>
+      {% endif %}
+      {% for site in sites %}
+      <div class="row">
+        <span><b>{{ site.domain }}</b><br>
+        <small>{% if site.verification_status == 'verified' %}Verified{% else %}Unverified{% endif %}</small></span>
+      </div>
+      {% if site.verification_status != 'verified' %}
+      <p class="muted" style="margin:4px 0 10px">Verify you control this domain: 1. Add the TXT record &nbsp; 2. Check it</p>
+      {% else %}
+      <p class="muted" style="margin:4px 0 10px">Verified — the website widget can collect from this domain.</p>
+      {% endif %}
+      <div class="row-actions" style="margin-bottom:16px">
+        <form method="post" action="/owner/sites/{{ site.id }}/verify/start" style="margin:0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-ghost" type="submit">Get TXT token</button>
         </form>
-    </div>
+        <form method="post" action="/owner/sites/{{ site.id }}/verify" style="margin:0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn" type="submit">Verify</button>
+        </form>
+        {% if site.verification_token %}
+        <code class="mono">{{ verification_txt_name(site.domain) }} → {{ site.verification_token }}</code>
+        {% endif %}
+      </div>
+      {% endfor %}
+      <form method="post" action="/owner/sites" style="display:flex;flex-direction:column;gap:12px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="domain">Domain</label><input id="domain" name="domain" type="text" placeholder="example.edu.gh" required></div>
+        <div class="field"><label for="label">Label</label><input id="label" name="label" type="text" placeholder="Main campus"></div>
+        <div class="field"><label for="location">Location</label><input id="location" name="location" type="text" placeholder="Campus, Accra"></div>
+        <div class="field"><label for="carrier">Carrier</label>
+          <select id="carrier" name="carrier">
+            <option value="">Choose carrier…</option>
+            {% for c in ghana_carriers %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+        <button class="btn" type="submit">Add site</button>
+      </form>
+    </section>
 
-    <footer>
-        <a href="/">Home</a> &middot; <a href="/get-access">Get Access</a> &middot; <a href="/map">Coverage Map</a>
-    </footer>
+    <section class="col">
+      <h2>SMS reports</h2>
+      <div class="row">
+        <span><b>SMS setup</b><br><small>Collect reports by text</small></span>
+        <span class="action">{% if sites and sites[0].sms_reporting_enabled %}On{% else %}Off{% endif %}</span>
+      </div>
+      {% for site in sites %}
+      <form method="post" action="/owner/sites/{{ site.id }}/sms" style="margin:12px 0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost" type="submit" name="enabled" value="{% if site.sms_reporting_enabled %}0{% else %}1{% endif %}">
+          {% if site.sms_reporting_enabled %}Turn SMS reports off{% else %}Set up SMS{% endif %}
+        </button>
+        <small style="display:block;margin-top:6px">{{ site.domain }}</small>
+      </form>
+      {% endfor %}
+      <p class="muted">SMS reports are a separate kind of evidence from radio
+      measurements and are shown separately — never averaged together.</p>
+      <p style="margin-top:12px"><a class="btn btn-ghost" href="/owner/ratings">Ratings for your network</a></p>
+      {% set any_verified = sites | selectattr('verification_status', 'equalto', 'verified') | list | length > 0 %}
+      {% if any_verified %}
+      <div class="notice" style="margin-top:16px">
+        <p><strong>Website widget</strong></p>
+        <p class="muted" style="margin-top:4px">Embed <code class="mono">&lt;script src="{{ widget_js_url }}" async&gt;&lt;/script&gt;</code>
+        on a verified site. Visitors see the consent prompt first, and nothing is
+        sent until they allow it. <a href="/widget-consent">Preview the consent prompt</a>.</p>
+      </div>
+      {% else %}
+      <p class="muted" style="margin-top:16px">The website widget appears here once a
+      site is verified — until then it cannot collect from your domain.</p>
+      {% endif %}
+    </section>
+
+    <section class="col-wide">
+      <h2>Areas to fix</h2>
+      <p class="muted">Weak spots below −75 dBm, from published cells only — the same
+      k-anonymity gate as the public map ({{ min_contributors }}+ contributors per cell).</p>
+      <div id="weak-zones" style="margin-top:8px"><p class="muted">Loading…</p></div>
+    </section>
+  </div>
 </div>
-</body>
-</html>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Weak spots are derived in the browser from the owner's own published
+  // cells, which the dashboard context already carries per site.
+  (function () {
+    var weak = [];
+    {% for site in sites %}
+      {% for cell in stats.get(site.id, {}).get('cells', []) %}
+        {% if cell.signal_dbm_avg is defined and cell.signal_dbm_avg < -75 %}
+        weak.push({ name: {{ (cell.location_name or site.domain) | tojson }}, dbm: {{ cell.signal_dbm_avg }}, samples: {{ cell.sample_count }}, confidence: {{ (cell.confidence or '') | tojson }} });
+        {% endif %}
+      {% endfor %}
+    {% endfor %}
+    var el = document.getElementById('weak-zones');
+    var count = document.getElementById('weak-count');
+    if (count) count.textContent = String(weak.length);
+    if (!el) return;
+    if (!weak.length) {
+      el.innerHTML = '<p class="muted">No weak spots in the published data yet — scans still need to reach the threshold.</p>';
+      return;
+    }
+    weak.sort(function (a, b) { return a.dbm - b.dbm; });
+    el.innerHTML = weak.map(function (w) {
+      return '<div class="row"><span><b>' + w.name + '</b><br><small>Weak signal</small></span>' +
+             '<span class="action">' + w.dbm + ' dBm · ' + w.samples + ' samples' +
+             (w.confidence ? ' · ' + w.confidence : '') + '</span></div>';
+    }).join('');
+  })();
+</script>
+{% endblock %}
+

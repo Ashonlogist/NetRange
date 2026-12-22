@@ -66,7 +66,7 @@ export const MapWebView = forwardRef<MapHandle, MapWebViewProps>(function MapWeb
       />
       {loading && (
         <View style={styles.loadingOverlay}>
-          {renderLoading?.() ?? <ActivityIndicator size="large" color="#2563eb" />}
+          {renderLoading?.() ?? <ActivityIndicator size="large" color="#1d4ed8" />}
         </View>
       )}
     </View>
@@ -79,15 +79,15 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0f172a',
+    backgroundColor: '#f9fafb',
   },
   state: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#f9fafb',
   },
-  title: { color: '#fff', fontSize: 18, fontWeight: '600', marginBottom: 8 },
-  body: { color: '#94a3b8', fontSize: 14, textAlign: 'center' },
+  title: { color: '#111827', fontSize: 18, fontWeight: '700', marginBottom: 8 },
+  body: { color: '#4b5563', fontSize: 14, textAlign: 'center' },
 });
