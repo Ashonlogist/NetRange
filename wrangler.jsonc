@@ -3,16 +3,18 @@
   "main": "worker/index.js",
   "compatibility_date": "2026-12-02",
   "workers_dev": true,
+  // Static host for the Expo web export (`dist`, built by netlify.toml).
+  // run_worker_first so worker/index.js can proxy /api/* to Flask before
+  // the assets binding answers.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "run_worker_first": true
   },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "netrange-db",
-      "database_id": "f6a3463d-42af-4f09-9039-a7ac642e12e0"
-    }
-  ]
+  // The Flask backend is the single source of truth for scans and coverage
+  // (see API_CONTRACT.md). The Worker proxies /api/*, /map, /widget.js and
+  // /download/* here. Must not equal this Worker's own host.
+  "vars": {
+    "API_ORIGIN": "https://netrange.ashonlogist.website"
+  }
 }

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import * as Application from 'expo-application';
 import { useApp } from '@/components/Providers';
+import { fetchVersion } from '@/lib/api';
 
 export type UpdateState = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error';
 
@@ -78,11 +79,7 @@ export function UpdaterProvider({ children }: { children: React.ReactNode }) {
     try {
       setState('checking');
       setError('');
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15000);
-      const resp = await fetch(`${apiUrl}/api/version`, { signal: controller.signal });
-      clearTimeout(timer);
-      const data = await resp.json();
+      const data = await fetchVersion(apiUrl);
       const installed = Application.nativeApplicationVersion || '0.0.0';
       setUpdateInfo(data);
       if (compareVersions(data.version, installed) <= 0) {

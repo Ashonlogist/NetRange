@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { PrimaryButton, ScreenTitle } from '@/components/UI';
 import { useApp } from '@/components/Providers';
-import { deleteMyData } from '@/lib/deviceAuth';
+import { deleteMyData } from '@/lib/api';
 import { theme } from '@/lib/theme';
 
 export default function DeleteDataScreen() {

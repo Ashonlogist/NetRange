@@ -3,6 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import { useRouter } from 'expo-router';
 import { PrimaryButton, Row, ScreenTitle } from '@/components/UI';
 import { useApp } from '@/components/Providers';
+import { fetchRatingSummary } from '@/lib/api';
 import { theme } from '@/lib/theme';
 
 interface NetworkSummary {
@@ -24,9 +25,7 @@ export default function ReviewsScreen() {
     setRefreshing(true);
     setError('');
     try {
-      const res = await fetch(`${apiUrl}/api/ratings/summary`);
-      if (!res.ok) throw new Error(`Server ${res.status}`);
-      const data = await res.json();
+      const data = await fetchRatingSummary(apiUrl);
       setNetworks(data.networks ?? []);
       setHidden(data.hidden ?? []);
     } catch {

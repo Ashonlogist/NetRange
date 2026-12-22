@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { ComplaintChips, PrimaryButton, RatingGrid, ScreenTitle, TextField } from '@/components/UI';
 import { useScan } from '@/components/ScanProvider';
 import { useApp } from '@/components/Providers';
+import { postRating } from '@/lib/api';
 import { theme } from '@/lib/theme';
 
 export default function RateScreen() {
@@ -34,18 +35,14 @@ export default function RateScreen() {
     setBusy(true);
     setResult(null);
     try {
-      const res = await fetch(`${apiUrl}/api/ratings`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          network,
-          score,
-          complaints,
-          comment: comment.trim(),
-          include_location: includeLocation && !!currentLocation,
-          lat: includeLocation && currentLocation ? currentLocation.latitude : undefined,
-          lon: includeLocation && currentLocation ? currentLocation.longitude : undefined,
-        }),
+      const res = await postRating(apiUrl, {
+        network,
+        score,
+        complaints,
+        comment: comment.trim(),
+        include_location: includeLocation && !!currentLocation,
+        lat: includeLocation && currentLocation ? currentLocation.latitude : undefined,
+        lon: includeLocation && currentLocation ? currentLocation.longitude : undefined,
       });
       setResult(res.ok
         ? 'Thanks — your anonymous report was recorded.'

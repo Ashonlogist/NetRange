@@ -18,7 +18,11 @@ legend. See `DESIGN.md` for the screen-by-screen map.
 - `app/` — Expo (React Native) mobile app with Map / Scan / Settings tabs.
   Scans WiFi + cellular networks with GPS, syncs to the backend, and renders
   the coverage overlay on a map.
-- `worker/` — Cloudflare Worker serving the scan/coverage API subset.
+- `worker/` — Cloudflare Worker: static host for the Expo web export that
+  proxies `/api/*` (and `/map`, `/widget.js`, `/download/*`) to the Flask
+  backend. No API logic of its own.
+- The app-facing API contract (endpoints, auth, signal semantics) is
+  documented in `API_CONTRACT.md`.
 
 ## Backend (local dev)
 

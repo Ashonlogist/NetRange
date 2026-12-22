@@ -15,7 +15,7 @@ import * as Location from 'expo-location';
 import { useApp } from '@/components/Providers';
 import type { MapHandle } from '@/components/MapWebView';
 import * as SecureStore from '@/lib/storage';
-import { postScan } from '@/lib/deviceAuth';
+import { postScan, fetchMesh, fetchHeatmap } from '@/lib/api';
 import {
   readCellular,
   requestPhonePermission,
@@ -33,7 +33,8 @@ import {
 export interface WifiNetwork {
   ssid: string;
   bssid: string;
-  strength: number;
+  /** dBm when the OS reported one; omitted (not guessed) otherwise. */
+  strength?: number;
   frequency?: number;
   channel?: number;
   isConnected: boolean;
@@ -203,16 +204,18 @@ export function ScanProvider({ children }: { children: React.ReactNode }) {
           const WifiManager = require('react-native-wifi-reborn').default;
           const networks = await WifiManager.loadWifiList();
           const connectedSsid = await WifiManager.getCurrentWifiSSID().catch(() => '');
+          // `n.level || 0` turned every unreported reading into 0 (which the
+          // server reads as 0% / -100 dBm). Keep strength absent instead.
           wifi = networks
             .map((n: any) => ({
               ssid: n.SSID || 'hidden',
               bssid: n.BSSID || '',
-              strength: n.level || 0,
+              strength: n.level ?? n.signalStrength,
               frequency: n.frequency,
               channel: n.frequency ? Math.round((n.frequency - 2407) / 5) : undefined,
               isConnected: (n.SSID || '') === connectedSsid,
             }))
-            .sort((a: WifiNetwork, b: WifiNetwork) => b.strength - a.strength);
+            .sort((a: WifiNetwork, b: WifiNetwork) => (b.strength ?? -101) - (a.strength ?? -101));
         } catch (e: any) {
           const msg = e?.message || 'WiFi scan failed';
           if (msg === 'locationServicesOff') setError('Location Services must be ON.');
@@ -238,18 +241,14 @@ export function ScanProvider({ children }: { children: React.ReactNode }) {
     if (!targetSsid) return Alert.alert('No Target', 'Tap a network first');
     setGenerating(true);
     try {
-      const meshResp = await fetch(`${apiUrl}/api/mesh?ssid=${encodeURIComponent(targetSsid)}`);
-      if (!meshResp.ok) throw new Error(`Server returned ${meshResp.status} for the coverage mesh`);
-      const meshData = await meshResp.json();
+      const meshData = await fetchMesh(apiUrl, targetSsid);
       if (meshData.triangles && meshData.triangles.length > 0) {
         mapRef.current?.injectJavaScript(`window.renderMeshOnMap(${JSON.stringify(meshData.triangles)}); true;`);
         setHasScans(true);
         Alert.alert('Map Loaded', meshData.triangles.length + ' Delaunay triangles rendered');
         return;
       }
-      const hResp = await fetch(`${apiUrl}/api/heatmap?ssid=${encodeURIComponent(targetSsid)}`);
-      if (!hResp.ok) throw new Error(`Server returned ${hResp.status} for the scan points`);
-      const hData = await hResp.json();
+      const hData = await fetchHeatmap(apiUrl, targetSsid);
       if (!hData.points || hData.points.length === 0) {
         const skipped = hData.skipped_no_signal || 0;
         if (skipped > 0 && phonePerm !== 'granted') {
@@ -409,7 +408,9 @@ export function ScanProvider({ children }: { children: React.ReactNode }) {
           const networks = await WifiManager.loadWifiList();
           const connectedSsid = await WifiManager.getCurrentWifiSSID().catch(() => '');
           wifi = (networks || []).map((n: any) => ({
-            ssid: n.SSID || '', bssid: n.BSSID || '', strength: n.level ?? n.signalStrength ?? -70,
+            // No -70 fallback: an unreported reading must stay absent so
+            // the server stores NULL, not a fabricated signal level.
+            ssid: n.SSID || '', bssid: n.BSSID || '', strength: n.level ?? n.signalStrength,
             frequency: n.frequency, channel: n.channel, isConnected: (n.SSID || '') === connectedSsid,
           }));
         } catch {}

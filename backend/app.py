@@ -10,9 +10,11 @@ from datetime import datetime, timezone, timedelta
 from flask import Flask, render_template, request, jsonify, send_from_directory, redirect, abort, Response, session, g
 from flask_cors import CORS
 from scanner import scan, get_current_connection, signal_to_dbm
-from db import (save_scan, load_scans, load_widget_scans, get_client,
+from db import (save_scan, load_scans, load_widget_scans, get_client, count_scans,
                 load_sms_reports, save_network_rating, load_network_ratings,
                 delete_scans_by_device)
+from scan_api import (build_scan_records, heatmap_points, scan_result_message,
+                      scan_no_signal_count)
 from algorithm import (carrier_from_name, carrier_identity, delaunay_interpolate,
                        generate_contours, mesh_geojson, normalize_plmn,
                        scan_matches, scan_group_key)
@@ -403,7 +405,7 @@ def api_scan():
     if ssid_filter:
         networks = [n for n in networks if n.get("ssid", "").lower() == ssid_filter]
     count = save_scan(networks)
-    total = len(load_scans())
+    total = count_scans()
     return jsonify({
         "count": count,
         "totalScans": total,
@@ -443,111 +445,21 @@ def api_register_device():
 @app.route("/api/scan", methods=["POST"])
 @require_device_token
 def api_scan_post():
+    # Record building (WiFi dedupe, signal normalisation, PLMN identity) is
+    # scan_api.build_scan_records -- the one implementation, unit-tested there.
     data = request.get_json(silent=True) or {}
-    wifi = data.get("wifi") or []
-    cellular = data.get("cellular")
-    loc = data.get("location") or {}
-    lat = loc.get("latitude")
-    lon = loc.get("longitude")
-    if lat is None or lon is None:
-        lat = request.args.get("lat", type=float)
-        lon = request.args.get("lon", type=float)
-    target = (data.get("targetSsid") or "").strip()
-    device_id = data.get("deviceId") or ""
-    timestamp = data.get("timestamp")
-    download_speed = data.get("download_speed_mbps")
-
-    # One shared conversion for every signal reading in this request -- see
-    # scanner.signal_to_dbm for why the branches are split on sign.
-    to_dbm = signal_to_dbm
-
-    records = []
-    seen_bssids = set()
-    for n in wifi:
-        ssid = (n.get("ssid") or "").strip()
-        if target and ssid.lower() != target.lower():
-            continue
-        if not ssid:
-            continue
-        bssid = n.get("bssid", "")
-        if bssid and bssid in seen_bssids:
-            continue
-        seen_bssids.add(bssid)
-        signal_dbm = to_dbm(n.get("strength"))
-        signal_pct = None if signal_dbm is None else max(0, min(100, round((signal_dbm + 100) * 2)))
-        records.append({
-            "ssid": ssid,
-            "bssid": bssid,
-            "signal_dbm": signal_dbm,
-            "signal_pct": signal_pct,
-            "strength_raw": n.get("strength"),
-            "channel": n.get("channel"),
-            "frequency": n.get("frequency"),
-            "lat": lat,
-            "lon": lon,
-            "accuracy": loc.get("accuracy"),
-            "device_id": device_id,
-            "source": "mobile",
-            "timestamp": timestamp,
-            "download_speed_mbps": download_speed,
-        })
-
-    if cellular and isinstance(cellular, dict):
-        # signalDbm is an explicit reading from the active SIM (TelephonyManager
-        # SignalStrength) and is taken as-is. signalStrength is the older,
-        # unit-ambiguous field and still needs to_dbm() to tell a dBm from a
-        # percentage; prefer the unambiguous one whenever the app sends it.
-        signal_dbm_raw = cellular.get("signalDbm")
-        signal_strength = cellular.get("signalStrength")
-        if isinstance(signal_dbm_raw, (int, float)) and not isinstance(signal_dbm_raw, bool):
-            cell_dbm = float(signal_dbm_raw)
-        else:
-            # Left as NULL when the platform gave us no reading. Substituting a
-            # plausible -70 here is what made every cellular scan look identical
-            # and produced a flat, meaningless coverage map; a NULL is skipped by
-            # the interpolator, which is the honest outcome.
-            cell_dbm = to_dbm(signal_strength)
-
-        # Which network this scan belongs to is decided by the PLMN, not by the
-        # carrier name the phone happened to display. The two can disagree --
-        # 62002 is branded Telecel on the SIM while the network is Vodafone
-        # Ghana -- and the name is also the field a user override writes to, so
-        # it is the one input that cannot be trusted as an identity.
-        identity, display, _canonical = carrier_identity(
-            cellular.get("carrierNumeric"), cellular.get("carrier"))
-
-        records.append({
-            "ssid": display,
-            # Stable grouping key. `ssid` above stays a human-readable label and
-            # keeps the name the user's own phone shows.
-            "carrier_identity": identity,
-            "carrier_numeric": normalize_plmn(cellular.get("carrierNumeric")),
-            "carrier_name": (cellular.get("carrier") or "").strip() or None,
-            "bssid": "",
-            "signal_dbm": cell_dbm,
-            "signal_pct": None,
-            "strength_raw": signal_dbm_raw if signal_dbm_raw is not None else signal_strength,
-            "channel": None,
-            "frequency": None,
-            "lat": lat,
-            "lon": lon,
-            "accuracy": loc.get("accuracy"),
-            "device_id": device_id,
-            "source": "cellular",
-            "timestamp": timestamp,
-            "download_speed_mbps": download_speed,
-        })
-
+    records = build_scan_records(
+        data,
+        query_lat=request.args.get("lat", type=float),
+        query_lon=request.args.get("lon", type=float),
+    )
     count = save_scan(records) if records else 0
-    total = len(load_scans())
-    no_signal = sum(1 for r in records if r["signal_dbm"] is None)
-    msg = None
-    if count == 0 and target:
-        msg = f"No scan data for SSID '{target}'. Make sure the phone sees that network."
-    elif no_signal:
-        msg = (f"{no_signal} of {len(records)} records had no signal reading and were "
-               f"stored without one. The device did not report a signal strength.")
-    return jsonify({"count": count, "totalScans": total, "noSignal": no_signal, "message": msg})
+    return jsonify({
+        "count": count,
+        "totalScans": count_scans(),
+        "noSignal": scan_no_signal_count(records),
+        "message": scan_result_message(records, count, (data.get("targetSsid") or "").strip()),
+    })
 
 
 @app.route("/api/scans", methods=["GET"])
@@ -558,31 +470,8 @@ def api_scans():
 
 @app.route("/api/heatmap", methods=["GET"])
 def api_heatmap():
-    scans = load_scans()
-    ssid_filter = request.args.get("ssid", "").strip().lower()
-    points = []
-    # Rows we are throwing away, reported back so the app can explain an empty
-    # map instead of just shrugging. Every cellular scan used to land here,
-    # because the platform gave no signal level, and the app's only message was
-    # "no data" -- indistinguishable from "you have not scanned yet".
-    skipped_no_signal = 0
-    for s in scans:
-        if s.get("lat") is not None and s.get("lon") is not None:
-            if not scan_matches(s, ssid_filter):
-                continue
-            # No reading means no weight to derive. Matches prepare_points and
-            # the analytics cell builder, which both skip a null signal.
-            if s.get("signal_dbm") is None:
-                skipped_no_signal += 1
-                continue
-            weight = max(0.1, min(1.0, (s["signal_dbm"] + 100) / 50))
-            points.append({
-                "lat": s["lat"],
-                "lng": s["lon"],
-                "weight": weight,
-                "ssid": s.get("ssid", ""),
-                "signal_dbm": s["signal_dbm"],
-            })
+    points, skipped_no_signal = heatmap_points(
+        load_scans(), request.args.get("ssid", "").strip().lower())
     return jsonify({"points": points, "skipped_no_signal": skipped_no_signal})
 
 

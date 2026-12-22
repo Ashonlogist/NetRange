@@ -109,6 +109,22 @@ def save_scan(records):
     return len(resp.data) if resp.data else 0
 
 
+def count_scans():
+    """Total number of scan rows stored.
+
+    A COUNT query, not `len(load_scans())`: the load is capped at 5000 rows,
+    so a total derived from it silently stops growing (and understates the
+    dataset) the moment the table passes that size. Falls back to counting
+    the returned rows if the backend does not report an exact count.
+    """
+    client = get_client()
+    resp = client.table("scans").select("id", count="exact").execute()
+    count = getattr(resp, "count", None)
+    if count is not None:
+        return int(count)
+    return len(resp.data or [])
+
+
 def load_widget_scans(site_ids, limit=2000):
     """
     Scans belonging to specific widget sites, newest first.
