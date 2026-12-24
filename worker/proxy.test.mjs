@@ -63,6 +63,16 @@ test('/map, /widget.js and /download/* are proxied', async () => {
   ]);
 });
 
+test('case-variant /Sitemap redirects to the canonical lowercase route', async () => {
+  for (const path of ['/Sitemap', '/SITEMAP']) {
+    const res = await worker.fetch(new Request(`https://worker.test${path}`), env);
+    assert.equal(res.status, 308);
+    assert.equal(res.headers.get('location'), `https://worker.test/sitemap`);
+  }
+  const res = await worker.fetch(new Request('https://worker.test/sitemap'), env);
+  assert.equal(res.status, 200); // canonical path is not redirected
+});
+
 test('non-API paths are served from ASSETS untouched', async () => {
   const res = await worker.fetch(new Request('https://worker.test/_expo/static/js/web/entry.js'), env);
   assert.equal(await res.text(), 'asset:/_expo/static/js/web/entry.js');
