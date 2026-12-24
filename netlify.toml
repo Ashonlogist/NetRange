@@ -4,3 +4,11 @@
 
 [build.environment]
   NODE_VERSION = "22"
+
+# Single-page app: the export is one index.html, so deep links (/scan,
+# /privacy, ...) must fall back to it for Expo Router to render them.
+# Without this, Netlify serves its 404 page for every route but "/".
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
