@@ -33,6 +33,12 @@ function apiOrigin(env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Expo Router matches routes case-sensitively, so /Sitemap (as typed in
+    // an address bar) fell through to its unmatched-route page. Canonicalise
+    // the one case-variant we know about instead of 404ing.
+    if (url.pathname.toLowerCase() === '/sitemap' && url.pathname !== '/sitemap') {
+      return Response.redirect(new URL('/sitemap' + url.search, request.url), 308);
+    }
     if (!isProxied(url.pathname)) {
       return env.ASSETS.fetch(request);
     }

@@ -14,6 +14,7 @@ export default function RootLayout() {
           <Stack.Screen name="delete-data" options={{ title: 'Delete my data' }} />
           <Stack.Screen name="rate" options={{ title: 'Rate this network' }} />
           <Stack.Screen name="reviews" options={{ title: 'What people say' }} />
+          <Stack.Screen name="sitemap" options={{ title: 'Sitemap' }} />
         </Stack>
         <StatusBar style="dark" backgroundColor="#f9fafb" />
       </UpdaterProvider>
