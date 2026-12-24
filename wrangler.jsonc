@@ -9,7 +9,12 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": true
+    "run_worker_first": true,
+    // The export is a single-page app (one index.html): every extensionless
+    // route (/scan, /privacy, ...) must fall back to index.html so Expo
+    // Router can render it client-side. Without this, unmatched paths get
+    // a bare 404 -- which is why deep links "did not work".
+    "not_found_handling": "single-page-application"
   },
   // The Flask backend is the single source of truth for scans and coverage
   // (see API_CONTRACT.md). The Worker proxies /api/*, /map, /widget.js and
