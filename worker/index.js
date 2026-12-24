@@ -11,13 +11,15 @@
 // every API / server-rendered path to it, so the web build and the native
 // app share one dataset and one contract (see API_CONTRACT.md).
 //
-// API_ORIGIN (wrangler.jsonc `vars`) must point at the Flask deployment and
-// must NOT be this Worker's own host, or requests would loop.
+// API_ORIGIN (wrangler.jsonc `vars`) must point at the Flask deployment
+// itself -- the Render service, https://netrange.onrender.com -- and must
+// NOT be this Worker's own host, or requests would loop. The public domain
+// is the front door; the origin behind it is Render.
 //
 // Proxied:  /api/*, /map, /widget.js, /download/*
 // Static:   everything else, from the ASSETS binding (the `dist` export).
 
-const DEFAULT_API_ORIGIN = 'https://netrange.ashonlogist.website';
+const DEFAULT_API_ORIGIN = 'https://netrange.onrender.com';
 
 function isProxied(pathname) {
   return pathname.startsWith('/api/')
@@ -43,7 +45,25 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    const target = apiOrigin(env) + url.pathname + url.search;
+    const origin = apiOrigin(env);
+    // Loop guard: if API_ORIGIN ever resolves to this Worker's own host,
+    // proxying would recurse until the request times out. Fail fast with a
+    // clear 502 instead of hanging every API call.
+    try {
+      if (new URL(origin).host === url.host) {
+        return Response.json(
+          { error: 'Backend misconfigured: API_ORIGIN points at this Worker.' },
+          { status: 502 },
+        );
+      }
+    } catch {
+      return Response.json(
+        { error: 'Backend misconfigured: invalid API_ORIGIN.' },
+        { status: 502 },
+      );
+    }
+
+    const target = origin + url.pathname + url.search;
     try {
       const upstream = await fetch(target, {
         method: request.method,
@@ -60,6 +80,22 @@ export default {
         { error: 'Backend unavailable. Please try again later.' },
         { status: 502 },
       );
+    }
+  },
+
+  // Keep-warm ping, run on the `*/10 * * * *` cron in wrangler.jsonc. The
+  // Flask backend is on Render's free tier, which spins the instance down
+  // after ~15 idle minutes; the first visit after that eats a cold start
+  // that exceeds Cloudflare's proxy timeout and surfaces as a 522. Pinging
+  // /api/health every 10 minutes keeps it awake. Best-effort by design: a
+  // failure here just means the next real visit warms it up.
+  async scheduled(_event, env) {
+    try {
+      await fetch(`${apiOrigin(env)}/api/health`, {
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      // intentionally swallowed -- see above
     }
   },
 };

@@ -79,9 +79,22 @@ test('non-API paths are served from ASSETS untouched', async () => {
   assert.equal(upstreamCalls.length, 0);
 });
 
-test('API_ORIGIN defaults when unset', async () => {
+test('API_ORIGIN defaults to the Render origin when unset', async () => {
   await worker.fetch(new Request('https://worker.test/api/version'), { ASSETS: env.ASSETS });
-  assert.equal(upstreamCalls[0].url, 'https://netrange.ashonlogist.website/api/version');
+  assert.equal(upstreamCalls[0].url, 'https://netrange.onrender.com/api/version');
+});
+
+test('API_ORIGIN pointing at this Worker fails fast instead of looping', async () => {
+  const selfEnv = { ...env, API_ORIGIN: 'https://worker.test' };
+  const res = await worker.fetch(new Request('https://worker.test/api/health'), selfEnv);
+  assert.equal(res.status, 502);
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test('scheduled keep-warm pings the origin health endpoint', async () => {
+  await worker.scheduled({}, env);
+  assert.equal(upstreamCalls.length, 1);
+  assert.equal(upstreamCalls[0].url, 'https://api.example.test/api/health');
 });
 
 test('upstream failure becomes a 502, not an exception', async () => {

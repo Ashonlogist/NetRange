@@ -18,9 +18,10 @@
   },
   // The Flask backend is the single source of truth for scans and coverage
   // (see API_CONTRACT.md). The Worker proxies /api/*, /map, /widget.js and
-  // /download/* here. Must not equal this Worker's own host.
+  // /download/* to the Render deployment directly. Must not equal this
+  // Worker's own host (the public domain) -- that would proxy to itself.
   "vars": {
-    "API_ORIGIN": "https://netrange.ashonlogist.website"
+    "API_ORIGIN": "https://netrange.onrender.com"
   },
   // `wrangler preview` (Workers Builds preview deploys) refuses to run
   // without its own vars block. Previews proxy to the same Flask origin
@@ -28,7 +29,13 @@
   // faithful copy of prod by design.
   "previews": {
     "vars": {
-      "API_ORIGIN": "https://netrange.ashonlogist.website"
+      "API_ORIGIN": "https://netrange.onrender.com"
     }
+  },
+  // Keep the Render free-tier origin warm: it spins down after ~15 idle
+  // minutes and a cold start exceeds Cloudflare's proxy timeout (522).
+  // The Worker's `scheduled` handler pings /api/health on this schedule.
+  "triggers": {
+    "crons": ["*/10 * * * *"]
   }
 }
