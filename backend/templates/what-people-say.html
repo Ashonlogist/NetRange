@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}NetRange — What people say{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="grid">
+    <div class="col-wide">
+      <h1>What people say</h1>
+      <div class="field" style="max-width:420px;margin-top:16px">
+        <label for="place">Search a place</label>
+        <input id="place" type="search" placeholder="Search a place" autocomplete="off">
+      </div>
+      <p class="muted" style="margin-top:12px">Anonymous reports, shown only once 3 or more
+      people report on a network. Fewer than that and the score stays hidden.</p>
+    </div>
+
+    <section class="col">
+      <h2>Consensus here</h2>
+      {% if not networks %}
+      <p class="muted">No published networks yet. Be the first to report — scores appear once 3 or more people report.</p>
+      {% endif %}
+      {% for n in networks %}
+      <div class="row">
+        <span><b>{{ n.network }}</b><br>
+        <small>{{ n.report_count }} reports · mostly “{{ n.top_complaint or '—' }}”</small></span>
+        <span class="action">{{ '%.1f'|format(n.average) }}/10</span>
+      </div>
+      {% endfor %}
+      {% for h in hidden %}
+      <div class="row">
+        <span><b>{{ h.network }}</b><br><small>Fewer than 3 people</small></span>
+        <span class="action">Hidden</span>
+      </div>
+      {% endfor %}
+    </section>
+
+    <section class="col">
+      <h2>Common complaints</h2>
+      {% if not complaints %}
+      <p class="muted">Nothing to report yet.</p>
+      {% endif %}
+      {% for c in complaints %}
+      <div class="row">
+        <span><b>{{ c.label }}</b><br><small>Share of reports</small></span>
+        <span class="action">{{ c.share }}%</span>
+      </div>
+      {% endfor %}
+    </section>
+
+    <section class="col">
+      <h2>Report anonymously</h2>
+      <form id="report-form" style="display:flex;flex-direction:column;gap:16px">
+        <fieldset style="border:0;padding:0;margin:0">
+          <legend style="font-weight:600">Rate it from 1 to 10</legend>
+          <div class="rating-grid" id="rating-grid" role="radiogroup" aria-label="Rating 1 to 10">
+            {% for i in range(1, 11) %}
+            <button type="button" data-score="{{ i }}" aria-label="{{ i }} out of 10">{{ i }}</button>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <div class="chips">
+          {% for label in ['No signal', 'Slow', 'Drops', 'Calls fail'] %}
+          <label><input type="checkbox" name="complaint" value="{{ label }}"> {{ label }}</label>
+          {% endfor %}
+        </div>
+        <div class="field">
+          <label for="comment">Comment (optional)</label>
+          <input id="comment" name="comment" type="text">
+        </div>
+        <label class="check"><input type="checkbox" id="include-location" checked> Include my approximate location</label>
+        <small class="muted">Anonymous: no name or account.</small>
+        <div id="report-result" role="status"></div>
+        <button class="btn" type="submit" id="report-submit" disabled>Send report</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var score = null;
+  var grid = document.getElementById('rating-grid');
+  grid.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-score]'); if (!b) return;
+    score = parseInt(b.dataset.score, 10);
+    grid.querySelectorAll('button').forEach(function (x) { x.classList.toggle('selected', x === b); });
+    document.getElementById('report-submit').disabled = false;
+  });
+  document.getElementById('report-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var complaints = Array.prototype.map.call(
+      document.querySelectorAll('input[name="complaint"]:checked'), function (c) { return c.value; });
+    var payload = {
+      network: document.getElementById('place').value.trim() || 'Unknown',
+      score: score,
+      complaints: complaints,
+      comment: document.getElementById('comment').value.trim(),
+      include_location: document.getElementById('include-location').checked
+    };
+    if (payload.include_location && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        payload.lat = pos.coords.latitude; payload.lon = pos.coords.longitude; send(payload);
+      }, function () { send(payload); }, { timeout: 8000 });
+    } else { send(payload); }
+    function send(p) {
+      fetch('/api/ratings', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(p) }).then(function (r) { return r.json(); }).then(function (d) {
+        document.getElementById('report-result').innerHTML =
+          '<div class="notice">Thanks — your anonymous report was recorded.</div>';
+        if (d.summary) location.reload();
+      }).catch(function () {
+        document.getElementById('report-result').innerHTML =
+          '<div class="alert">Could not send the report. Check your connection and try again.</div>';
+      });
+    }
+  });
+})();
+</script>
+{% endblock %}

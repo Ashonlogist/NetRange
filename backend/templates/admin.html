@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}NetRange — Admin{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="grid">
+    <div class="col-wide"><h1>Admin</h1></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Access requests</span><div class="stat-value" id="k-requests">—</div></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Owner accounts waiting</span><div class="stat-value" id="k-owners">—</div></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Sites to verify</span><div class="stat-value" id="k-sites">—</div></div>
+
+    <section class="col">
+      <h2>Access requests</h2>
+      <div id="requests"><p class="muted">Loading…</p></div>
+    </section>
+    <section class="col">
+      <h2>Owner accounts</h2>
+      <div id="owners"><p class="muted">Loading…</p></div>
+    </section>
+    <section class="col">
+      <h2>Site verification</h2>
+      <div id="sites"><p class="muted">Loading…</p></div>
+    </section>
+    <section class="col">
+      <h2>Integrations</h2>
+      <div id="integrations"><p class="muted">Loading…</p></div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function row(title, sub, value) {
+    return '<div class="row"><span><b>' + title + '</b><br><small>' + sub + '</small></span>' +
+           '<span class="action">' + value + '</span></div>';
+  }
+  function decide(url, decision, render) {
+    var body = new URLSearchParams({ decision: decision });
+    fetch(url, { method: 'POST', credentials: 'same-origin',
+      headers: { 'X-Netrange-Admin': '1', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString() }).then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function () { render(); }).catch(function () { render(); });
+  }
+  function load() {
+    fetch('/api/access-requests', { credentials: 'same-origin' }).then(function (r) {
+      if (r.status === 401) { location.href = '/dashboard/logout'; return null; }
+      return r.json();
+    }).then(function (d) {
+      if (!d) return;
+      document.getElementById('k-requests').textContent = (d.pending_requests || []).length;
+      document.getElementById('k-owners').textContent = (d.pending_accounts || []).length;
+      var reqEl = document.getElementById('requests');
+      reqEl.innerHTML = (d.pending_requests || []).map(function (r) {
+        return '<div class="row"><span class="who"><b>' + esc(r.org_name) + '</b><br><small>' +
+               esc(r.use_case || r.contact_email || '') + '</small></span>' +
+               '<span class="row-actions">' +
+               '<button class="btn" data-kind="request" data-id="' + r.id + '" data-d="approved">Approve</button>' +
+               '<button class="btn btn-ghost" data-kind="request" data-id="' + r.id + '" data-d="declined">Decline</button>' +
+               '</span></div>';
+      }).join('') || '<p class="muted">No access requests waiting.</p>';
+      var ownEl = document.getElementById('owners');
+      ownEl.innerHTML = (d.pending_accounts || []).map(function (o) {
+        return '<div class="row"><span class="who"><b>' + esc(o.organisation || o.username) + '</b><br><small>' +
+               esc(o.email || o.username) + '</small></span>' +
+               '<span class="row-actions">' +
+               '<button class="btn" data-kind="owner" data-id="' + o.id + '" data-d="approved">Approve</button>' +
+               '<button class="btn btn-ghost" data-kind="owner" data-id="' + o.id + '" data-d="declined">Decline</button>' +
+               '</span></div>';
+      }).join('') || '<p class="muted">No owner accounts waiting.</p>';
+      document.querySelectorAll('[data-kind]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var url = b.dataset.kind === 'request'
+            ? '/api/access-requests/' + b.dataset.id
+            : '/api/owners/' + b.dataset.id + '/approval';
+          decide(url, b.dataset.d, load);
+        });
+      });
+    });
+    fetch('/api/integrations', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        var sms = d.inbound_sms || {}, out = d.outbound_sms || {}, geo = d.forward_geocoder || {};
+        document.getElementById('k-sites').textContent = '—';
+        document.getElementById('integrations').innerHTML =
+          row('Inbound SMS', 'Webhook address', esc(sms.webhook_address || sms.inbound_webhook || '—')) +
+          row('Outbound SMS', 'Reply messages', esc(out.configured ? 'Configured' : 'Not configured')) +
+          row('Location lookup', 'Forward geocoder', esc(geo.configured ? 'Configured' : 'Off'));
+      });
+  }
+  load();
+})();
+</script>
+{% endblock %}

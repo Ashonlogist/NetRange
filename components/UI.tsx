@@ -1,450 +1,319 @@
 import React from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  TextInput,
   ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
   type StyleProp,
-  type ViewStyle,
   type TextStyle,
+  type ViewStyle,
 } from 'react-native';
+import { theme, signalBand, signalColor } from '@/lib/theme';
 
-/* ── Design Tokens ─────────────────────────────────────── */
+/** Back-compat export for older imports. */
+export const T = theme;
 
-export const T = {
-  bg: '#070a14',
-  surface: 'rgba(255,255,255,0.05)',
-  surfaceHover: 'rgba(255,255,255,0.08)',
-  border: 'rgba(255,255,255,0.08)',
-  borderLight: 'rgba(255,255,255,0.12)',
-  accent: '#7c3aed',
-  accentGlow: 'rgba(124,58,237,0.35)',
-  accent2: '#06b6d4',
-  gradient: ['#7c3aed', '#06b6d4'] as const,
-  text: 'rgba(255,255,255,0.95)',
-  textSec: 'rgba(255,255,255,0.6)',
-  textMuted: 'rgba(255,255,255,0.35)',
-  green: '#22c55e',
-  yellow: '#eab308',
-  orange: '#f97316',
-  red: '#ef4444',
-  card: 'rgba(15,20,40,0.65)',
-  inputBg: 'rgba(0,0,0,0.35)',
-  radius: 14,
-  radiusSm: 10,
-};
+/* ── Primitives matching the design board ─────────────────────────── */
 
-/* ── Header ────────────────────────────────────────────── */
-
-export function Header({
-  title,
-  subtitle,
-  right,
+export function PrimaryButton({
+  title, onPress, disabled, loading, style,
 }: {
-  title: string;
-  subtitle?: string;
-  right?: React.ReactNode;
+  title: string; onPress: () => void; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>;
 }) {
-  return (
-    <View style={s.header}>
-      <View style={{ flex: 1 }}>
-        <Text style={s.title}>{title}</Text>
-        {subtitle ? <Text style={s.subtitle}>{subtitle}</Text> : null}
-      </View>
-      {right ? <View>{right}</View> : null}
-    </View>
-  );
-}
-
-/* ── Glass Card ────────────────────────────────────────── */
-
-export function Card({
-  children,
-  onPress,
-  style,
-  glow,
-  ...props
-}: {
-  children: React.ReactNode;
-  onPress?: () => void;
-  style?: StyleProp<ViewStyle>;
-  glow?: boolean;
-  [key: string]: any;
-}) {
-  const Comp = onPress ? Pressable : View;
-  return (
-    <Comp
-      onPress={onPress}
-      style={[s.card, glow && s.cardGlow, style]}
-      {...(onPress ? { android_ripple: { color: 'rgba(124,58,237,0.2)' } } : {})}
-      {...props}
-    >
-      {children}
-    </Comp>
-  );
-}
-
-/* ── Button ────────────────────────────────────────────── */
-
-export function Button({
-  title,
-  onPress,
-  variant = 'primary',
-  disabled,
-  loading,
-  style,
-  icon,
-  ...props
-}: {
-  title: string;
-  onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
-  disabled?: boolean;
-  loading?: boolean;
-  style?: ViewStyle;
-  icon?: string;
-  [key: string]: any;
-}) {
-  const bg =
-    variant === 'primary'
-      ? s.btnPrimary
-      : variant === 'secondary'
-      ? s.btnSecondary
-      : variant === 'danger'
-      ? s.btnDanger
-      : s.btnGhost;
-
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
-      style={[s.button, bg, disabled && s.btnDisabled, style]}
-      android_ripple={{ color: 'rgba(255,255,255,0.1)' }}
-      {...props}
+      style={[styles.primaryBtn, disabled && styles.disabled, style]}
+      accessibilityRole="button"
     >
-      {loading ? (
-        <ActivityIndicator color="#fff" size="small" />
-      ) : (
-        <Text style={s.buttonText}>
-          {icon ? `${icon}  ` : ''}
-          {title}
-        </Text>
-      )}
+      {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryBtnText}>{title}</Text>}
     </Pressable>
   );
 }
 
-/* ── Input ─────────────────────────────────────────────── */
-
-export function Input({
-  label,
-  value,
-  onChangeText,
-  placeholder,
-  keyboardType,
-  secureTextEntry,
-  style,
-  ...props
+export function GhostButton({
+  title, onPress, disabled, loading, style,
 }: {
-  label: string;
-  value: string;
-  onChangeText: (t: string) => void;
-  placeholder?: string;
-  keyboardType?: 'default' | 'numeric' | 'decimal-pad';
-  secureTextEntry?: boolean;
-  style?: ViewStyle;
-  [key: string]: any;
+  title: string; onPress: () => void; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[s.inputContainer, style]}>
-      {label ? <Text style={s.label}>{label}</Text> : null}
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || loading}
+      style={[styles.ghostBtn, disabled && styles.disabled, style]}
+      accessibilityRole="button"
+    >
+      {loading ? <ActivityIndicator color={theme.primary} size="small" /> : <Text style={styles.ghostBtnText}>{title}</Text>}
+    </Pressable>
+  );
+}
+
+/** Legacy alias. */
+export const Button = PrimaryButton;
+
+export function TextField({
+  label, value, onChangeText, placeholder, keyboardType, secureTextEntry, style, autoCapitalize,
+}: {
+  label?: string; value: string; onChangeText: (t: string) => void; placeholder?: string;
+  keyboardType?: 'default' | 'numeric' | 'email-address' | 'url'; secureTextEntry?: boolean;
+  style?: StyleProp<ViewStyle>; autoCapitalize?: 'none' | 'sentences' | 'words';
+}) {
+  return (
+    <View style={style}>
+      {label ? <Text style={styles.fieldLabel}>{label}</Text> : null}
       <TextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={T.textMuted}
+        placeholderTextColor={theme.muted}
         keyboardType={keyboardType}
         secureTextEntry={secureTextEntry}
-        style={s.input}
-        {...props}
+        autoCapitalize={autoCapitalize ?? 'none'}
+        style={styles.fieldInput}
       />
     </View>
   );
 }
 
-/* ── Badge ─────────────────────────────────────────────── */
+export const Input = TextField;
 
-export function Badge({
-  label,
-  variant = 'default',
-  style,
+export function ScreenTitle({ children, size = 28 }: { children: React.ReactNode; size?: number }) {
+  return <Text style={[styles.screenTitle, { fontSize: size }]}>{children}</Text>;
+}
+
+/** Label + sub-label row with a right-aligned action (design board's rows). */
+export function Row({
+  title, sub, action, onPress, actionStyle, style,
 }: {
-  label: string;
-  variant?: 'default' | 'success' | 'warning' | 'danger' | 'info';
-  style?: ViewStyle;
+  title: string; sub?: string; action?: string; onPress?: () => void;
+  actionStyle?: StyleProp<TextStyle>; style?: StyleProp<ViewStyle>;
 }) {
-  const colors: Record<string, { bg: string; text: string }> = {
-    default: { bg: 'rgba(255,255,255,0.08)', text: T.textSec },
-    success: { bg: 'rgba(34,197,94,0.15)', text: T.green },
-    warning: { bg: 'rgba(234,179,8,0.15)', text: T.yellow },
-    danger: { bg: 'rgba(239,68,68,0.15)', text: T.red },
-    info: { bg: 'rgba(6,182,212,0.15)', text: T.accent2 },
-  };
-  const c = colors[variant] || colors.default;
+  const inner = (
+    <>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        {sub ? <Text style={styles.rowSub}>{sub}</Text> : null}
+      </View>
+      {action ? <Text style={[styles.rowAction, actionStyle]}>{action}</Text> : null}
+    </>
+  );
+  return onPress ? (
+    <Pressable onPress={onPress} style={[styles.row, style]} accessibilityRole="button">{inner}</Pressable>
+  ) : (
+    <View style={[styles.row, style]}>{inner}</View>
+  );
+}
+
+export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.card, style]}>{children}</View>;
+}
+
+export function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <View style={[s.badge, { backgroundColor: c.bg }, style]}>
-      <Text style={[s.badgeText, { color: c.text }]}>{label}</Text>
+    <View style={styles.statCard}>
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statValue}>{value}</Text>
     </View>
   );
 }
 
-/* ── Signal Badge (specialized) ────────────────────────── */
-
-export function SignalBadge({ dbm }: { dbm: number }) {
-  const variant =
-    dbm > -50 ? 'success' : dbm > -60 ? 'warning' : dbm > -70 ? 'danger' : 'danger';
-  const label =
-    dbm > -50 ? 'Excellent' : dbm > -60 ? 'Good' : dbm > -70 ? 'Fair' : 'Weak';
+export function SignalLegend({ style }: { style?: StyleProp<ViewStyle> }) {
+  const items: { label: string; color: string }[] = [
+    { label: 'Strong', color: theme.strong },
+    { label: 'Good', color: theme.good },
+    { label: 'Fair', color: theme.fair },
+    { label: 'Weak', color: theme.weak },
+  ];
   return (
-    <View style={s.signalRow}>
-      <Text style={s.signalDbm}>{dbm} dBm</Text>
-      <Badge label={label} variant={variant} />
+    <View style={[styles.legend, style]}>
+      {items.map(i => (
+        <View key={i.label} style={styles.legendItem}>
+          <View style={[styles.legendSwatch, { backgroundColor: i.color }]} />
+          <Text style={styles.legendText}>{i.label}</Text>
+        </View>
+      ))}
     </View>
   );
 }
 
-/* ── Divider ───────────────────────────────────────────── */
-
-export function Divider({ style }: { style?: ViewStyle }) {
-  return <View style={[s.divider, style]} />;
-}
-
-/* ── Section Title ─────────────────────────────────────── */
-
-export function SectionTitle({
-  children,
-  style,
+/** Two-option segmented control used for "Colour by: Signal · Speed". */
+export function Segmented<T extends string>({
+  options, value, onChange, style,
 }: {
-  children: React.ReactNode;
-  style?: TextStyle;
-}) {
-  return <Text style={[s.sectionTitle, style]}>{children}</Text>;
-}
-
-/* ── Stat Row ──────────────────────────────────────────── */
-
-export function StatRow({
-  label,
-  value,
-  valueColor,
-}: {
-  label: string;
-  value: string;
-  valueColor?: string;
+  options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={s.statRow}>
-      <Text style={s.statLabel}>{label}</Text>
-      <Text style={[s.statValue, valueColor ? { color: valueColor } : null]}>
-        {value}
-      </Text>
+    <View style={[styles.segmented, style]}>
+      {options.map(o => {
+        const active = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            onPress={() => onChange(o.value)}
+            style={[styles.segmentBtn, active && styles.segmentActive]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+          >
+            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-/* ── Empty State ───────────────────────────────────────── */
+/** 1–10 rating grid from the rate-and-report / rating-prompt screens. */
+export function RatingGrid({ value, onChange }: { value: number | null; onChange: (n: number) => void }) {
+  return (
+    <View style={styles.ratingGrid}>
+      {Array.from({ length: 10 }, (_, i) => i + 1).map(n => {
+        const active = value === n;
+        return (
+          <Pressable
+            key={n}
+            onPress={() => onChange(n)}
+            style={[styles.ratingBtn, active && styles.ratingBtnActive]}
+            accessibilityRole="button"
+            accessibilityLabel={`${n} out of 10`}
+            accessibilityState={{ selected: active }}
+          >
+            <Text style={[styles.ratingBtnText, active && styles.ratingBtnTextActive]}>{n}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export const COMPLAINTS = ['No signal', 'Slow', 'Drops', 'Calls fail'] as const;
+
+export function ComplaintChips({ selected, onToggle }: { selected: string[]; onToggle: (c: string) => void }) {
+  return (
+    <View style={styles.chips}>
+      {COMPLAINTS.map(c => {
+        const active = selected.includes(c);
+        return (
+          <Pressable
+            key={c}
+            onPress={() => onToggle(c)}
+            style={[styles.chip, active && styles.chipActive]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+          >
+            <Text style={[styles.chipText, active && styles.chipTextActive]}>{c}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 export function EmptyState({
-  icon,
-  title,
-  description,
+  title, description, actionTitle, onAction,
 }: {
-  icon: string;
-  title: string;
-  description: string;
+  title: string; description: string; actionTitle?: string; onAction?: () => void;
 }) {
   return (
-    <View style={s.emptyState}>
-      <Text style={s.emptyIcon}>{icon}</Text>
-      <Text style={s.emptyTitle}>{title}</Text>
-      <Text style={s.emptyDesc}>{description}</Text>
+    <View style={styles.empty}>
+      <Text style={styles.emptyTitle}>{title}</Text>
+      <Text style={styles.emptyDesc}>{description}</Text>
+      {actionTitle && onAction ? <PrimaryButton title={actionTitle} onPress={onAction} style={{ alignSelf: 'stretch' }} /> : null}
     </View>
   );
 }
 
-/* ── Styles ────────────────────────────────────────────── */
+export function Badge({ label, style }: { label: string; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.badge, style]}>
+      <Text style={styles.badgeText}>{label}</Text>
+    </View>
+  );
+}
 
-const s = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    marginBottom: 24,
-    paddingTop: 8,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: T.text,
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: T.textMuted,
-    marginTop: 4,
-  },
+/** Signal reading with its band dot — one rendering for every list. */
+export function SignalValue({ dbm, style }: { dbm: number | null | undefined; style?: StyleProp<TextStyle> }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: signalColor(dbm) }} />
+      <Text style={[styles.signalValue, style]}>{dbm == null ? '—' : `${Math.round(dbm)}`}</Text>
+      {dbm != null ? <Text style={styles.signalBand}>{signalBand(dbm)}</Text> : null}
+    </View>
+  );
+}
 
-  card: {
-    backgroundColor: T.card,
-    borderRadius: T.radius,
-    borderWidth: 1,
-    borderColor: T.border,
-    padding: 16,
+const styles = StyleSheet.create({
+  primaryBtn: {
+    minHeight: 48, paddingHorizontal: 20, borderRadius: theme.radius,
+    backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: theme.primary,
   },
-  cardGlow: {
-    borderColor: 'rgba(124,58,237,0.2)',
+  primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  ghostBtn: {
+    minHeight: 48, paddingHorizontal: 20, borderRadius: theme.radius,
+    backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: theme.border,
   },
-
-  button: {
-    paddingVertical: 14,
-    borderRadius: T.radiusSm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 50,
+  ghostBtnText: { color: theme.ink, fontWeight: '700', fontSize: 15 },
+  disabled: { opacity: 0.45 },
+  fieldLabel: { fontSize: 14, fontWeight: '600', color: theme.ink, marginBottom: 6 },
+  fieldInput: {
+    minHeight: 46, borderWidth: 1, borderColor: theme.border, borderRadius: theme.radius,
+    paddingHorizontal: 12, paddingVertical: 10, backgroundColor: theme.surface,
+    color: theme.ink, fontSize: 15,
   },
-  btnPrimary: {
-    backgroundColor: T.accent,
-    shadowColor: T.accent,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 6,
+  screenTitle: { fontSize: 28, lineHeight: 30, fontWeight: '700', letterSpacing: -0.5, color: theme.ink },
+  row: {
+    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between',
+    gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.border,
   },
-  btnSecondary: {
-    backgroundColor: T.surface,
-    borderWidth: 1,
-    borderColor: T.border,
+  rowTitle: { fontSize: 15, fontWeight: '700', color: theme.ink },
+  rowSub: { fontSize: 13, color: theme.muted, marginTop: 2 },
+  rowAction: { fontSize: 18, fontWeight: '700', color: theme.ink },
+  card: { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: theme.radius, padding: 16 },
+  statCard: { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: theme.radius, padding: 20 },
+  statLabel: { color: theme.muted, fontSize: 14 },
+  statValue: { fontSize: 32, fontWeight: '700', color: theme.ink, marginTop: 4 },
+  legend: { flexDirection: 'row', gap: 16, flexWrap: 'wrap' },
+  legendItem: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  legendSwatch: { width: 12, height: 12, borderRadius: 2 },
+  legendText: { fontSize: 13, color: theme.ink },
+  segmented: { flexDirection: 'row', gap: 8 },
+  segmentBtn: {
+    minHeight: 44, paddingHorizontal: 16, borderRadius: theme.radius,
+    borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface,
+    alignItems: 'center', justifyContent: 'center',
   },
-  btnDanger: {
-    backgroundColor: 'rgba(239,68,68,0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(239,68,68,0.2)',
+  segmentActive: { backgroundColor: theme.primary, borderColor: theme.primary },
+  segmentText: { fontWeight: '700', color: theme.ink },
+  segmentTextActive: { color: '#fff' },
+  ratingGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  ratingBtn: {
+    width: '18.5%', minHeight: 48, borderRadius: theme.radius, borderWidth: 1,
+    borderColor: theme.border, backgroundColor: theme.surface,
+    alignItems: 'center', justifyContent: 'center',
   },
-  btnGhost: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: T.border,
-    borderStyle: 'dashed',
+  ratingBtnActive: { backgroundColor: theme.primary, borderColor: theme.primary },
+  ratingBtnText: { fontWeight: '700', color: theme.ink, fontSize: 15 },
+  ratingBtnTextActive: { color: '#fff' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    borderWidth: 1, borderColor: theme.border, borderRadius: 20,
+    backgroundColor: theme.surface, paddingHorizontal: 14, paddingVertical: 10,
   },
-  btnDisabled: {
-    opacity: 0.4,
+  chipActive: { borderColor: theme.primary, backgroundColor: theme.primarySoft },
+  chipText: { fontWeight: '600', color: theme.ink },
+  chipTextActive: { color: theme.primary },
+  empty: {
+    flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12,
+    paddingHorizontal: 32, textAlign: 'center',
   },
-  buttonText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
-
-  inputContainer: {
-    marginBottom: 14,
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: T.textMuted,
-    marginBottom: 6,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  input: {
-    backgroundColor: T.inputBg,
-    borderWidth: 1,
-    borderColor: T.border,
-    borderRadius: T.radiusSm,
-    padding: 12,
-    color: T.text,
-    fontSize: 15,
-    fontFamily: 'monospace',
-  },
-
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 20,
-    alignSelf: 'flex-start',
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-
-  signalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  signalDbm: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: T.text,
-    fontFamily: 'monospace',
-  },
-
-  divider: {
-    height: 1,
-    backgroundColor: T.border,
-    marginVertical: 12,
-  },
-
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: T.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: 10,
-  },
-
-  statRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: T.border,
-  },
-  statLabel: {
-    color: T.textMuted,
-    fontSize: 14,
-  },
-  statValue: {
-    color: T.text,
-    fontSize: 14,
-    fontWeight: '500',
-    fontFamily: 'monospace',
-  },
-
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 40,
-    paddingHorizontal: 20,
-  },
-  emptyIcon: {
-    fontSize: 48,
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: T.text,
-    marginBottom: 8,
-  },
-  emptyDesc: {
-    fontSize: 14,
-    color: T.textMuted,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
+  emptyTitle: { fontSize: 26, fontWeight: '700', letterSpacing: -0.4, color: theme.ink, textAlign: 'center' },
+  emptyDesc: { color: theme.muted, lineHeight: 22, textAlign: 'center' },
+  badge: { backgroundColor: theme.primarySoft, borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
+  badgeText: { color: theme.primary, fontSize: 11, fontWeight: '700' },
+  signalValue: { fontSize: 18, fontWeight: '700', color: theme.ink },
+  signalBand: { fontSize: 12, color: theme.muted, fontWeight: '600' },
 });

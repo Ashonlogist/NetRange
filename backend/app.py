@@ -10,7 +10,11 @@ from datetime import datetime, timezone, timedelta
 from flask import Flask, render_template, request, jsonify, send_from_directory, redirect, abort, Response, session, g
 from flask_cors import CORS
 from scanner import scan, get_current_connection, signal_to_dbm
-from db import save_scan, load_scans, load_widget_scans, get_client
+from db import (save_scan, load_scans, load_widget_scans, get_client, count_scans,
+                load_sms_reports, save_network_rating, load_network_ratings,
+                delete_scans_by_device)
+from scan_api import (build_scan_records, heatmap_points, scan_result_message,
+                      scan_no_signal_count)
 from algorithm import (carrier_from_name, carrier_identity, delaunay_interpolate,
                        generate_contours, mesh_geojson, normalize_plmn,
                        scan_matches, scan_group_key)
@@ -22,8 +26,10 @@ from geocoding import reverse_geocode_cells
 from api_keys import require_api_key
 from device_auth import issue_token_for_device, registration_throttled, require_device_token
 import owner_auth
+import ratings
 import sms_reports
 from owner_auth import (OWNER_SESSION_KEY, check_csrf, client_ip, create_owner,
+                        create_reset_token, consume_reset_token, username_from_email,
                         csrf_token, login_throttled, normalize_domain, origin_allowed,
                         owner_approved, pending_owners, pending_requests,
                         require_approval, set_approval,
@@ -399,7 +405,7 @@ def api_scan():
     if ssid_filter:
         networks = [n for n in networks if n.get("ssid", "").lower() == ssid_filter]
     count = save_scan(networks)
-    total = len(load_scans())
+    total = count_scans()
     return jsonify({
         "count": count,
         "totalScans": total,
@@ -439,111 +445,21 @@ def api_register_device():
 @app.route("/api/scan", methods=["POST"])
 @require_device_token
 def api_scan_post():
+    # Record building (WiFi dedupe, signal normalisation, PLMN identity) is
+    # scan_api.build_scan_records -- the one implementation, unit-tested there.
     data = request.get_json(silent=True) or {}
-    wifi = data.get("wifi") or []
-    cellular = data.get("cellular")
-    loc = data.get("location") or {}
-    lat = loc.get("latitude")
-    lon = loc.get("longitude")
-    if lat is None or lon is None:
-        lat = request.args.get("lat", type=float)
-        lon = request.args.get("lon", type=float)
-    target = (data.get("targetSsid") or "").strip()
-    device_id = data.get("deviceId") or ""
-    timestamp = data.get("timestamp")
-    download_speed = data.get("download_speed_mbps")
-
-    # One shared conversion for every signal reading in this request -- see
-    # scanner.signal_to_dbm for why the branches are split on sign.
-    to_dbm = signal_to_dbm
-
-    records = []
-    seen_bssids = set()
-    for n in wifi:
-        ssid = (n.get("ssid") or "").strip()
-        if target and ssid.lower() != target.lower():
-            continue
-        if not ssid:
-            continue
-        bssid = n.get("bssid", "")
-        if bssid and bssid in seen_bssids:
-            continue
-        seen_bssids.add(bssid)
-        signal_dbm = to_dbm(n.get("strength"))
-        signal_pct = None if signal_dbm is None else max(0, min(100, round((signal_dbm + 100) * 2)))
-        records.append({
-            "ssid": ssid,
-            "bssid": bssid,
-            "signal_dbm": signal_dbm,
-            "signal_pct": signal_pct,
-            "strength_raw": n.get("strength"),
-            "channel": n.get("channel"),
-            "frequency": n.get("frequency"),
-            "lat": lat,
-            "lon": lon,
-            "accuracy": loc.get("accuracy"),
-            "device_id": device_id,
-            "source": "mobile",
-            "timestamp": timestamp,
-            "download_speed_mbps": download_speed,
-        })
-
-    if cellular and isinstance(cellular, dict):
-        # signalDbm is an explicit reading from the active SIM (TelephonyManager
-        # SignalStrength) and is taken as-is. signalStrength is the older,
-        # unit-ambiguous field and still needs to_dbm() to tell a dBm from a
-        # percentage; prefer the unambiguous one whenever the app sends it.
-        signal_dbm_raw = cellular.get("signalDbm")
-        signal_strength = cellular.get("signalStrength")
-        if isinstance(signal_dbm_raw, (int, float)) and not isinstance(signal_dbm_raw, bool):
-            cell_dbm = float(signal_dbm_raw)
-        else:
-            # Left as NULL when the platform gave us no reading. Substituting a
-            # plausible -70 here is what made every cellular scan look identical
-            # and produced a flat, meaningless coverage map; a NULL is skipped by
-            # the interpolator, which is the honest outcome.
-            cell_dbm = to_dbm(signal_strength)
-
-        # Which network this scan belongs to is decided by the PLMN, not by the
-        # carrier name the phone happened to display. The two can disagree --
-        # 62002 is branded Telecel on the SIM while the network is Vodafone
-        # Ghana -- and the name is also the field a user override writes to, so
-        # it is the one input that cannot be trusted as an identity.
-        identity, display, _canonical = carrier_identity(
-            cellular.get("carrierNumeric"), cellular.get("carrier"))
-
-        records.append({
-            "ssid": display,
-            # Stable grouping key. `ssid` above stays a human-readable label and
-            # keeps the name the user's own phone shows.
-            "carrier_identity": identity,
-            "carrier_numeric": normalize_plmn(cellular.get("carrierNumeric")),
-            "carrier_name": (cellular.get("carrier") or "").strip() or None,
-            "bssid": "",
-            "signal_dbm": cell_dbm,
-            "signal_pct": None,
-            "strength_raw": signal_dbm_raw if signal_dbm_raw is not None else signal_strength,
-            "channel": None,
-            "frequency": None,
-            "lat": lat,
-            "lon": lon,
-            "accuracy": loc.get("accuracy"),
-            "device_id": device_id,
-            "source": "cellular",
-            "timestamp": timestamp,
-            "download_speed_mbps": download_speed,
-        })
-
+    records = build_scan_records(
+        data,
+        query_lat=request.args.get("lat", type=float),
+        query_lon=request.args.get("lon", type=float),
+    )
     count = save_scan(records) if records else 0
-    total = len(load_scans())
-    no_signal = sum(1 for r in records if r["signal_dbm"] is None)
-    msg = None
-    if count == 0 and target:
-        msg = f"No scan data for SSID '{target}'. Make sure the phone sees that network."
-    elif no_signal:
-        msg = (f"{no_signal} of {len(records)} records had no signal reading and were "
-               f"stored without one. The device did not report a signal strength.")
-    return jsonify({"count": count, "totalScans": total, "noSignal": no_signal, "message": msg})
+    return jsonify({
+        "count": count,
+        "totalScans": count_scans(),
+        "noSignal": scan_no_signal_count(records),
+        "message": scan_result_message(records, count, (data.get("targetSsid") or "").strip()),
+    })
 
 
 @app.route("/api/scans", methods=["GET"])
@@ -554,31 +470,8 @@ def api_scans():
 
 @app.route("/api/heatmap", methods=["GET"])
 def api_heatmap():
-    scans = load_scans()
-    ssid_filter = request.args.get("ssid", "").strip().lower()
-    points = []
-    # Rows we are throwing away, reported back so the app can explain an empty
-    # map instead of just shrugging. Every cellular scan used to land here,
-    # because the platform gave no signal level, and the app's only message was
-    # "no data" -- indistinguishable from "you have not scanned yet".
-    skipped_no_signal = 0
-    for s in scans:
-        if s.get("lat") is not None and s.get("lon") is not None:
-            if not scan_matches(s, ssid_filter):
-                continue
-            # No reading means no weight to derive. Matches prepare_points and
-            # the analytics cell builder, which both skip a null signal.
-            if s.get("signal_dbm") is None:
-                skipped_no_signal += 1
-                continue
-            weight = max(0.1, min(1.0, (s["signal_dbm"] + 100) / 50))
-            points.append({
-                "lat": s["lat"],
-                "lng": s["lon"],
-                "weight": weight,
-                "ssid": s.get("ssid", ""),
-                "signal_dbm": s["signal_dbm"],
-            })
+    points, skipped_no_signal = heatmap_points(
+        load_scans(), request.args.get("ssid", "").strip().lower())
     return jsonify({"points": points, "skipped_no_signal": skipped_no_signal})
 
 
@@ -739,11 +632,15 @@ def _check_dashboard_auth():
 
 
 @app.route("/dashboard")
+@app.route("/analytics")
 def dashboard():
     auth = _check_dashboard_auth()
     if auth:
         return auth
-    return render_template("dashboard.html")
+    return render_template(
+        "analytics.html",
+        header_links=[("/map", "Map", False), ("/data", "Data & API", False), ("/admin", "Admin", False)],
+    )
 
 
 @app.route("/dashboard/logout")
@@ -1183,8 +1080,10 @@ def get_access():
     """
     if request.method == "POST":
         check_csrf()
-        org = request.form.get("org_name")
-        email = request.form.get("contact_email")
+        # Design form: Name / Email / Intended use. Legacy field names are
+        # still accepted so existing clients and tests keep working.
+        org = request.form.get("name") or request.form.get("org_name")
+        email = request.form.get("email") or request.form.get("contact_email")
         if not (org or "").strip() or not (email or "").strip():
             return render_template(
                 "get-access.html",
@@ -1197,7 +1096,7 @@ def get_access():
             request.form.get("domain"),
             request.form.get("network_type"),
             request.form.get("scale"),
-            request.form.get("use_case"),
+            request.form.get("intended_use") or request.form.get("use_case"),
             request.form.get("message"),
         )
         return render_template(
@@ -1307,11 +1206,20 @@ def owner_register():
     if request.method == "POST":
         if login_throttled():
             return render_template("owner-register.html", error="Too many attempts. Try again later."), 429
-        owner_id, error = create_owner(request.form.get("username"), request.form.get("password"))
-        if owner_id:
-            session[OWNER_SESSION_KEY] = owner_id
-            session.permanent = False
-            return redirect("/owner/")
+        email = (request.form.get("email") or "").strip()
+        username = (request.form.get("username") or "").strip() or username_from_email(email)
+        if not username:
+            error = "Enter an email with a usable username, or a username directly."
+        else:
+            owner_id, error = create_owner(
+                username, request.form.get("password"),
+                email=email or None,
+                organisation=request.form.get("organisation") or None,
+            )
+            if owner_id:
+                session[OWNER_SESSION_KEY] = owner_id
+                session.permanent = False
+                return redirect("/owner/")
     return render_template("owner-register.html", error=error)
 
 
@@ -1321,7 +1229,7 @@ def owner_login():
     if request.method == "POST":
         if login_throttled():
             return render_template("owner-login.html", error="Too many attempts. Try again later."), 429
-        owner_id = verify_login(request.form.get("username"), request.form.get("password"))
+        owner_id = verify_login(request.form.get("email") or request.form.get("username"), request.form.get("password"))
         if owner_id:
             session[OWNER_SESSION_KEY] = owner_id
             return redirect("/owner/")
@@ -1494,6 +1402,10 @@ def _owner_dashboard_response(error=None, status=200):
     scans = load_widget_scans([s["id"] for s in sites]) if sites else []
     return render_template(
         "owner-dashboard.html",
+        owner_signed_in=True,
+        header_links=[("/owner/", "Your network", True),
+                      ("/owner/ratings", "Ratings", False),
+                      ("/map", "Map", False)],
         sites=sites,
         csrf=csrf_token(),
         error=error,
@@ -1598,6 +1510,186 @@ def owner_toggle_sms(site_id):
     if not resp.data:
         abort(404)
     return redirect("/owner/")
+
+
+
+# ==========================================================================
+# REDESIGN PAGES (design board: NetRange app screens)
+# ==========================================================================
+
+def _public_nav(active):
+    return [("/map", "Map", active == "map"),
+            ("/dashboard", "Analytics", active == "analytics"),
+            ("/owner/login", "For owners", active == "owners")]
+
+
+@app.route("/data")
+def data_api_page():
+    return render_template("data-api.html", k=analytics.MIN_DEVICES_PER_CELL,
+                           header_links=_public_nav("data"))
+
+
+@app.route("/reviews")
+def what_people_say():
+    """Public consensus page. Only networks with 3+ reports are scored."""
+    try:
+        summary = ratings.aggregate_ratings(load_network_ratings())
+    except Exception:
+        app.logger.exception("Ratings load failed")
+        summary = {"networks": [], "hidden": [], "complaints": []}
+    return render_template("what-people-say.html", **summary,
+                           header_links=_public_nav("reviews"))
+
+
+@app.route("/rate")
+def rate_prompt():
+    return render_template("rating-prompt.html",
+                           header_links=_public_nav("reviews"))
+
+
+@app.route("/widget-consent")
+def widget_consent():
+    return render_template("widget-consent.html",
+                           header_links=_public_nav("data"))
+
+
+@app.route("/states")
+def state_gallery():
+    return render_template("states.html", header_links=_public_nav("data"))
+
+
+@app.route("/admin")
+def admin_page():
+    auth = _check_dashboard_auth()
+    if auth:
+        return auth
+    return render_template("admin.html",
+                           header_links=[("/dashboard", "Analytics", False),
+                                         ("/map", "Map", False), ("/admin", "Admin", True)])
+
+
+@app.route("/api/ratings", methods=["POST"])
+def api_ratings():
+    """Anonymous 1-10 report from the app / web prompt. No account, no cookie.
+
+    Location is stored only when the reporter ticked the box; the aggregate
+    views then apply the 3+ contributor rule before anything is shown.
+    """
+    if widget_throttled():
+        return jsonify({"error": "too many reports from this address"}), 429
+    row, error = ratings.validate_rating(request.get_json(silent=True) or {})
+    if error:
+        return jsonify({"error": error}), 400
+    try:
+        save_network_rating(row)
+    except Exception:
+        app.logger.exception("Rating save failed")
+        return jsonify({"error": "Could not save the report."}), 503
+    return jsonify({"ok": True})
+
+
+@app.route("/api/ratings/summary")
+def api_ratings_summary():
+    try:
+        return jsonify(ratings.aggregate_ratings(load_network_ratings()))
+    except Exception:
+        app.logger.exception("Ratings summary failed")
+        return jsonify({"networks": [], "hidden": [], "complaints": []}), 503
+
+
+@app.route("/api/my-data", methods=["POST"])
+@require_device_token
+def api_my_data():
+    """Delete every scan this device contributed (app: Delete my data).
+
+    The device_id is taken from the validated token, never from the body, so
+    a caller cannot delete another install's rows by naming its id.
+    """
+    rec = getattr(g, "device_token", None)
+    if not rec or not rec.get("device_id"):
+        return jsonify({"error": "Device token required."}), 401
+    try:
+        deleted = delete_scans_by_device(rec["device_id"])
+    except Exception:
+        app.logger.exception("Delete-my-data failed")
+        return jsonify({"error": "Could not delete your data. Try again later."}), 503
+    return jsonify({"ok": True, "deleted": deleted})
+
+
+@app.route("/owner/reset-password", methods=["GET", "POST"])
+def owner_reset_password():
+    if request.method == "POST":
+        email = (request.form.get("email") or "").strip()
+        token = create_reset_token(email) if "@" in email else None
+        # Same page whether or not the address exists: never reveal it.
+        debug_link = None
+        if app.debug and token:
+            debug_link = request.url_root.rstrip("/") + "/owner/reset-password/confirm?token=" + token
+        return render_template("reset-password.html", sent=True,
+                               debug_token=debug_link, header_links=_public_nav("owners"))
+    return render_template("reset-password.html", header_links=_public_nav("owners"))
+
+
+@app.route("/owner/reset-password/confirm", methods=["GET", "POST"])
+def owner_reset_password_confirm():
+    if request.method == "GET":
+        token = (request.args.get("token") or "").strip()
+        if not token:
+            return render_template("reset-password.html", error="Missing reset token.",
+                                    header_links=_public_nav("owners")), 400
+        return render_template("reset-password.html", token=token,
+                                header_links=_public_nav("owners"))
+    token = (request.form.get("token") or "").strip()
+    ok, error = consume_reset_token(token, request.form.get("password") or "")
+    if not ok:
+        return render_template("reset-password.html", token=token, error=error,
+                                header_links=_public_nav("owners")), 400
+    session.pop(OWNER_SESSION_KEY, None)
+    return redirect("/owner/login")
+
+
+@app.route("/owner/ratings")
+@owner_required
+def owner_ratings():
+    sites = owner_sites(g.owner_id)
+    site_ids = [s["id"] for s in sites]
+    scans = load_widget_scans(site_ids) if site_ids else []
+    stats = owner_site_stats(sites, scans)
+    reports = load_sms_reports(site_ids) if site_ids else []
+
+    cells = sms_reports.aggregate_sms_cells(reports) if reports else []
+    areas, total_reports = [], 0
+    for cell in cells:
+        total_reports += cell.get("report_count", 0)
+        areas.append({
+            "name": "Area · %.3f, %.3f" % (cell.get("lat", 0), cell.get("lon", 0)),
+            "average": cell.get("quality_avg"),
+            "report_count": cell.get("report_count", 0),
+            "top_complaint": None,
+        })
+    average = None
+    if cells and any(c.get("quality_avg") is not None for c in cells):
+        vals = [c["quality_avg"] for c in cells if c.get("quality_avg") is not None]
+        average = round(sum(vals) / len(vals), 1)
+
+    all_cells = [c for site_stats in stats.values() for c in site_stats.get("cells", [])]
+    signals = [c["signal_dbm_avg"] for c in all_cells if c.get("signal_dbm_avg") is not None]
+    speeds = [c["speed_mbps_avg"] for c in all_cells if c.get("speed_mbps_avg") is not None]
+    import statistics as _stats
+    return render_template(
+        "owner-ratings.html",
+        owner_signed_in=True,
+        header_links=[("/owner/", "Your network", False),
+                      ("/owner/ratings", "Ratings", True)],
+        average=average,
+        report_count=total_reports,
+        areas_rated=len(areas),
+        areas=areas,
+        median_signal=round(_stats.median(signals), 1) if signals else "—",
+        median_speed=round(_stats.median(speeds), 1) if speeds else "—",
+        weak_count=sum(1 for c in all_cells if c.get("signal_dbm_avg") is not None and c["signal_dbm_avg"] < -75),
+        csrf=csrf_token(),
+    )
 
 
 # ---------- SMS inbound webhook (Africa's Talking) ----------

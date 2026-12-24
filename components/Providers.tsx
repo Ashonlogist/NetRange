@@ -3,6 +3,7 @@ import * as SecureStore from '@/lib/storage';
 import * as Location from 'expo-location';
 import NetInfo from '@react-native-community/netinfo';
 import { Platform } from 'react-native';
+import { DEFAULT_API_URL, resolveApiUrl } from '@/lib/apiUrl';
 
 interface AppState {
   apiUrl: string;
@@ -12,13 +13,6 @@ interface AppState {
   deviceId: string;
   isOnline: boolean;
 }
-
-const DEFAULT_API_URL = 'https://netrange.ashonlogist.website';
-const LEGACY_API_URLS = [
-  'https://netrange.onrender.com',
-  'https://netrange-dkb6.onrender.com',
-  'https://netrange-backend.onrender.com',
-];
 
 const AppContext = createContext<AppState | null>(null);
 
@@ -43,10 +37,7 @@ export function Providers({ children }: { children: ReactNode }) {
         SecureStore.getItemAsync('apiUrl'),
         SecureStore.getItemAsync('deviceId'),
       ]);
-      const cleanedUrl = (url || '').trim().replace(/\/+$/, '');
-      const resolvedUrl = !cleanedUrl || LEGACY_API_URLS.includes(cleanedUrl)
-        ? DEFAULT_API_URL
-        : cleanedUrl;
+      const resolvedUrl = resolveApiUrl(url);
       await SecureStore.setItemAsync('apiUrl', resolvedUrl);
       setApiUrl(resolvedUrl);
       if (id) {

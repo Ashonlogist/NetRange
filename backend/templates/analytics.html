@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}NetRange — Analytics{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="grid">
+    <div class="col-wide">
+      <h1>Analytics</h1>
+      <p class="muted" id="scope-line">Network: All · Cell size: 150 m · Weak below −75 dBm</p>
+    </div>
+    <div class="stat-card col-narrow"><span class="stat-label">Total scans</span><div class="stat-value" id="k-total">—</div></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Devices</span><div class="stat-value" id="k-devices">—</div></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Published cells</span><div class="stat-value" id="k-cells">—</div></div>
+    <div class="stat-card col-narrow"><span class="stat-label">Carriers</span><div class="stat-value" id="k-carriers">—</div></div>
+
+    <section class="col" id="sufficiency">
+      <h2>What this dataset can support</h2>
+      <div id="sufficiency-rows"><p class="muted">Loading…</p></div>
+    </section>
+
+    <section class="col" id="distribution">
+      <h2>Signal distribution</h2>
+      <div class="bars" id="hist" role="img" aria-label="dBm histogram"></div>
+      <small>dBm histogram (sample)</small>
+      <div id="distribution-rows" style="margin-top:8px"></div>
+    </section>
+
+    <section class="col" id="trend">
+      <h2>Daily trend</h2>
+      <div class="bars" id="trend-bars" role="img" aria-label="Download speed by day"></div>
+      <small>Download speed by day</small>
+      <div id="trend-rows" style="margin-top:8px"></div>
+    </section>
+
+    <section class="col" id="diurnal">
+      <h2>Time of day</h2>
+      <div class="bars" id="diurnal-bars" role="img" aria-label="Readings by two-hour block"></div>
+      <small>Readings by two-hour block</small>
+    </section>
+
+    <section class="col" id="carriers">
+      <h2>Carrier comparison</h2>
+      <div id="carrier-rows"><p class="muted">Loading…</p></div>
+    </section>
+
+    <section class="col" id="weak">
+      <h2>Weak zones</h2>
+      <div id="weak-rows"><p class="muted">Loading…</p></div>
+    </section>
+
+    <section class="col-wide">
+      <h2>Coverage gaps</h2>
+      <p class="muted">Places still to scan — grid cells inside the scanned area with no published data.</p>
+      <div id="gaps-summary" style="margin-top:8px"><p class="muted">Loading…</p></div>
+    </section>
+
+    <section class="col">
+      <h2>Leaderboard</h2>
+      <div id="leaderboard-rows"><p class="muted">Loading…</p></div>
+    </section>
+
+    <section class="col">
+      <h2>Completeness</h2>
+      <div id="completeness-rows"><p class="muted">Loading…</p></div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  function row(title, sub, value) {
+    return '<div class="row"><span><b>' + title + '</b><br><small>' + sub + '</small></span>' +
+           '<span class="action">' + value + '</span></div>';
+  }
+  function bars(el, values) {
+    var max = Math.max.apply(null, values.concat([1]));
+    el.innerHTML = values.map(function (v) {
+      return '<i style="height:' + Math.max(4, Math.round(v / max * 100)) + '%"></i>';
+    }).join('');
+  }
+  function getJson(url) {
+    return fetch(url, { credentials: 'same-origin' }).then(function (r) {
+      if (r.status === 401) { location.href = '/dashboard/logout'; throw new Error('unauthorized'); }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  Promise.all([
+    getJson('/api/analytics/product'),
+    getJson('/api/insights'),
+    getJson('/api/leaderboard'),
+    getJson('/api/gaps')
+  ]).then(function (all) {
+    var product = all[0], insights = all[1], board = all[2], gaps = all[3];
+    var summary = product.summary || {};
+    document.getElementById('k-total').textContent = summary.total_scans != null ? summary.total_scans : '—';
+    document.getElementById('k-devices').textContent = summary.total_distinct_devices != null ? summary.total_distinct_devices : '—';
+    document.getElementById('k-cells').textContent = summary.published_cells != null ? summary.published_cells : (product.cells ? product.cells.length : '—');
+    var carrierNames = product.carriers || [];
+    document.getElementById('k-carriers').textContent = Array.isArray(carrierNames) ? carrierNames.length : '—';
+
+    var suf = insights.sufficiency || {};
+    var rows = [];
+    rows.push(row('Ready for', 'Analyses with enough data', esc((suf.ready_for || []).join(', ') || '—')));
+    rows.push(row('Blocked for', 'What is still needed', esc((suf.blocked_for || []).join(', ') || '—')));
+    if (suf.date_range && suf.date_range.earliest) rows.push(row('Date range', 'Earliest to latest', esc(suf.date_range.earliest.slice(0, 10) + ' to ' + suf.date_range.latest.slice(0, 10))));
+    if (suf.newest_age_days != null) rows.push(row('Newest reading', 'Age in days', esc(suf.newest_age_days)));
+    document.getElementById('sufficiency-rows').innerHTML = rows.join('');
+
+    var dist = insights.distributions || {};
+    var sigV = dist.signal_dbm || {};
+    var sig = sigV.data || {};
+    if (sig.histogram && sig.histogram.length) bars(document.getElementById('hist'), sig.histogram.map(function (b) { return b.count; }));
+    else document.getElementById('hist').innerHTML = '<i style="height:8%"></i><i style="height:18%"></i><i style="height:35%"></i><i style="height:62%"></i><i style="height:90%"></i><i style="height:70%"></i><i style="height:44%"></i><i style="height:21%"></i><i style="height:10%"></i>';
+    var drows = [];
+    if (sig.describe && sig.describe.median != null) {
+      var ci = sig.describe.median_ci ? ' (' + sig.describe.median_ci[0] + ' to ' + sig.describe.median_ci[1] + ')' : '';
+      drows.push(row('Median', 'With 95% interval', esc(sig.describe.median + ci)));
+    }
+    if (sig.describe && sig.describe.outlier_count != null) drows.push(row('Outliers', 'Outside IQR fences', esc(sig.describe.outlier_count)));
+    if (!sigV.data) drows.push(row('Signal distribution', sigV.why || 'Not enough signal readings', '—'));
+    document.getElementById('distribution-rows').innerHTML = drows.join('') || '<p class="muted">No signal readings yet.</p>';
+
+    var trendV = insights.trend || {};
+    var trend = trendV.data || {};
+    if (trend.series && trend.series.length) bars(document.getElementById('trend-bars'), trend.series.map(function (p) { return p.median; }));
+    var trows = [];
+    if (trend.regression && trend.regression.slope != null) trows.push(row('Slope', 'With interval and p-value', esc(trend.regression.slope + (trend.regression.p_value != null ? ' · p=' + trend.regression.p_value : ''))));
+    if (!trendV.data) trows.push(row('Daily trend', trendV.why || 'Not enough days yet', '—'));
+    document.getElementById('trend-rows').innerHTML = trows.join('') || '<p class="muted">No daily trend yet.</p>';
+
+    var diurnalV = insights.diurnal || {};
+    if (diurnalV.data && diurnalV.data.hours) bars(document.getElementById('diurnal-bars'), diurnalV.data.hours.map(function (h) { return h.median; }));
+
+    var crow = [];
+    (product.carriers || []).forEach(function (c) {
+      crow.push(row(esc(c.network), 'Median signal · speed · devices',
+        esc((c.avg_signal_dbm != null ? c.avg_signal_dbm + ' dBm' : '—') + ' · ' + (c.avg_speed_mbps != null ? c.avg_speed_mbps + ' Mbps' : '—') + ' · ' + (c.device_count != null ? c.device_count : '—'))));
+    });
+    document.getElementById('carrier-rows').innerHTML = crow.join('') || '<p class="muted">No carriers with enough data.</p>';
+
+    document.getElementById('weak-rows').innerHTML = (product.weak_zones || []).slice(0, 5).map(function (z) {
+      return row(esc(z.location_name || 'Unnamed area'), 'Average dBm · samples · confidence',
+        esc(z.signal_dbm_avg + ' dBm · ' + z.sample_count + (z.confidence ? ' · ' + z.confidence : '')));
+    }).join('') || '<p class="muted">No weak zones in the published data.</p>';
+
+    document.getElementById('gaps-summary').innerHTML =
+      row('Total gaps', 'Places still to scan', esc(gaps.total_gaps != null ? gaps.total_gaps : (gaps.gaps ? gaps.gaps.length : 0))) +
+      (gaps.message ? '<p class="muted">' + esc(gaps.message) + '</p>' : '');
+
+    document.getElementById('leaderboard-rows').innerHTML = (board.top_contributors || []).slice(0, 5).map(function (t) {
+      return row(esc(t.device), 'Cells scanned', esc(t.cells_scanned));
+    }).join('') || '<p class="muted">No contributors yet.</p>';
+
+    document.getElementById('completeness-rows').innerHTML =
+      row('Coverage percentage', 'Published cells vs scanned area', esc(board.coverage_completeness_pct != null ? board.coverage_completeness_pct + '%' : '—'));
+  }).catch(function (err) {
+    if (err.message !== 'unauthorized') {
+      document.getElementById('sufficiency-rows').innerHTML = '<p class="muted">Analytics could not load. Retry by reloading the page.</p>';
+    }
+  });
+})();
+</script>
+{% endblock %}

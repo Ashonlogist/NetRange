@@ -109,6 +109,22 @@ def save_scan(records):
     return len(resp.data) if resp.data else 0
 
 
+def count_scans():
+    """Total number of scan rows stored.
+
+    A COUNT query, not `len(load_scans())`: the load is capped at 5000 rows,
+    so a total derived from it silently stops growing (and understates the
+    dataset) the moment the table passes that size. Falls back to counting
+    the returned rows if the backend does not report an exact count.
+    """
+    client = get_client()
+    resp = client.table("scans").select("id", count="exact").execute()
+    count = getattr(resp, "count", None)
+    if count is not None:
+        return int(count)
+    return len(resp.data or [])
+
+
 def load_widget_scans(site_ids, limit=2000):
     """
     Scans belonging to specific widget sites, newest first.
@@ -188,3 +204,49 @@ def load_scans(limit=5000):
             "carrier_name": row.get("carrier_name"),
         })
     return out
+
+
+def load_sms_reports(site_ids=None, limit=2000):
+    """SMS reports for the given sites (owner-scoped by the caller), newest first."""
+    client = get_client()
+    query = client.table("sms_reports").select("*").order("created_at", desc=True).limit(limit)
+    if site_ids is not None:
+        if not site_ids:
+            return []
+        query = query.in_("widget_site_id", list(site_ids))
+    resp = query.execute()
+    return resp.data or []
+
+
+def save_network_rating(row):
+    """Insert one anonymous 1-10 rating. Returns the stored row or None."""
+    client = get_client()
+    resp = client.table("network_ratings").insert(row).execute()
+    return (resp.data or [row])[0]
+
+
+def load_network_ratings(limit=5000):
+    """All ratings, newest first. Aggregation + k-anonymity happens in ratings.py."""
+    client = get_client()
+    resp = (
+        client.table("network_ratings")
+        .select("*")
+        .order("created_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    return resp.data or []
+
+
+def delete_scans_by_device(device_id):
+    """Delete every scan row belonging to one device. Returns rows deleted.
+
+    This is the backend half of the app's "Delete my data" screen. It is only
+    ever called with the device_id taken from the validated device token, so
+    a caller can only delete their own install's rows.
+    """
+    if not device_id:
+        return 0
+    client = get_client()
+    resp = client.table("scans").delete().eq("device_id", device_id).execute()
+    return len(resp.data or [])

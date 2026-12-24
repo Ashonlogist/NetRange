@@ -450,7 +450,7 @@ class TestApprovalGate(unittest.TestCase):
         self._register()
         r = self.c.get("/owner/")
         body = r.get_data(as_text=True)
-        self.assertIn("Awaiting approval", body)
+        self.assertIn("waiting for approval", body)
         self.assertNotIn("<script", body, "a pending owner must not be handed a snippet")
 
     def test_pending_owner_cannot_register_a_domain(self):
@@ -470,8 +470,8 @@ class TestApprovalGate(unittest.TestCase):
         owner_id = self.fake.rows("network_owners")[0]["id"]
         owner_auth.set_approval(owner_id, True, "tester")
         body = self.c.get("/owner/").get_data(as_text=True)
-        self.assertIn("Register site", body)
-        self.assertNotIn("Awaiting approval", body)
+        self.assertIn("Add site", body)
+        self.assertNotIn("waiting for approval", body)
 
     def test_approval_unlocks_domain_registration(self):
         self._register()
@@ -490,10 +490,10 @@ class TestApprovalGate(unittest.TestCase):
         self._register()
         owner_id = self.fake.rows("network_owners")[0]["id"]
         owner_auth.set_approval(owner_id, True, "tester")
-        self.assertNotIn("Awaiting approval",
+        self.assertNotIn("waiting for approval",
                          self.c.get("/owner/").get_data(as_text=True))
         owner_auth.set_approval(owner_id, False, "tester", "billing unresolved")
-        self.assertIn("Awaiting approval",
+        self.assertIn("waiting for approval",
                       self.c.get("/owner/").get_data(as_text=True))
 
     def test_admin_approval_routes_require_basic_auth(self):

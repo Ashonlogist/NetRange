@@ -3,12 +3,14 @@ import {
   Alert,
   Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import * as Application from 'expo-application';
 import { useApp } from '@/components/Providers';
+import { fetchVersion } from '@/lib/api';
 
 export type UpdateState = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error';
 
@@ -77,11 +79,7 @@ export function UpdaterProvider({ children }: { children: React.ReactNode }) {
     try {
       setState('checking');
       setError('');
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15000);
-      const resp = await fetch(`${apiUrl}/api/version`, { signal: controller.signal });
-      clearTimeout(timer);
-      const data = await resp.json();
+      const data = await fetchVersion(apiUrl);
       const installed = Application.nativeApplicationVersion || '0.0.0';
       setUpdateInfo(data);
       if (compareVersions(data.version, installed) <= 0) {
@@ -100,18 +98,10 @@ export function UpdaterProvider({ children }: { children: React.ReactNode }) {
         }
         return;
       }
+      // The 'available' state renders the design board's Update available
+      // modal card; once shown, do not re-prompt on every app start.
+      if (!promptShown.current) promptShown.current = true;
       setState('available');
-      if (!silent || !promptShown.current) {
-        promptShown.current = true;
-        Alert.alert(
-          `Update available (v${data.version})`,
-          `${(data.notes || []).join('\n')}\n\nDownload and install now?`,
-          [
-            { text: 'Later', style: 'cancel' },
-            { text: 'Download', onPress: () => downloadUpdate() },
-          ]
-        );
-      }
     } catch (e) {
       setState('error');
       setError(e instanceof Error ? e.message : 'Check failed');
@@ -181,6 +171,22 @@ export function UpdaterProvider({ children }: { children: React.ReactNode }) {
   return (
     <UpdaterContext.Provider value={value}>
       {children}
+      {state === 'available' && updateInfo && (
+        <Modal transparent visible onRequestClose={() => setState('idle')}>
+          <View style={styles.backdrop}>
+            <View style={styles.card}>
+              <Text style={styles.title}>Update available</Text>
+              <Text style={styles.updateSub}>Installed {currentVersion} · Latest {updateInfo.version}</Text>
+              <Pressable style={styles.updateBtn} onPress={downloadUpdate}>
+                <Text style={styles.updateBtnText}>Download &amp; Install</Text>
+              </Pressable>
+              <Pressable style={styles.laterBtn} onPress={() => setState('idle')}>
+                <Text style={styles.laterBtnText}>Later</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
+      )}
       {state === 'downloading' && (
         <Modal transparent visible onRequestClose={() => {}}>
           <View style={styles.backdrop}>
@@ -208,7 +214,7 @@ export function useUpdater(): UpdaterContextValue {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(17,24,39,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -216,22 +222,31 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: 'rgba(15,20,40,0.9)',
+    backgroundColor: '#fff',
     borderRadius: 16,
     padding: 28,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: '#e5e7eb',
   },
-  title: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', marginBottom: 16 },
+  title: { color: '#111827', fontSize: 20, fontWeight: '700', marginBottom: 16, letterSpacing: -0.3 },
   barTrack: {
     width: '100%',
     height: 8,
     borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: '#e5e7eb',
     overflow: 'hidden',
   },
-  barFill: { height: '100%', backgroundColor: '#7c3aed', borderRadius: 4 },
-  percent: { color: '#7c3aed', fontSize: 22, fontWeight: '700', marginTop: 14 },
-  hint: { color: 'rgba(255,255,255,0.35)', fontSize: 12, marginTop: 8 },
+  barFill: { height: '100%', backgroundColor: '#1d4ed8', borderRadius: 4 },
+  percent: { color: '#1d4ed8', fontSize: 22, fontWeight: '700', marginTop: 14 },
+  hint: { color: '#4b5563', fontSize: 13, marginTop: 8 },
+  updateSub: { color: '#4b5563', fontSize: 14, marginTop: 6, marginBottom: 20 },
+  updateBtn: {
+    minHeight: 48, paddingHorizontal: 20, borderRadius: 12,
+    backgroundColor: '#1d4ed8', borderWidth: 1, borderColor: '#1d4ed8',
+    alignItems: 'center', justifyContent: 'center', width: '100%',
+  },
+  updateBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  laterBtn: { paddingVertical: 12, paddingHorizontal: 16, marginTop: 4 },
+  laterBtnText: { color: '#4b5563', fontWeight: '600', fontSize: 14 },
 });

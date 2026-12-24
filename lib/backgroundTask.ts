@@ -13,17 +13,12 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import * as SecureStore from '@/lib/storage';
-import { postScan } from '@/lib/deviceAuth';
+import { postScan } from '@/lib/api';
+import { resolveApiUrl } from '@/lib/apiUrl';
 import { readCellular } from '@/lib/cellular';
 import { Platform } from 'react-native';
 
 export const BACKGROUND_SCAN_TASK = 'netrange-background-scan';
-const DEFAULT_API_URL = 'https://netrange.ashonlogist.website';
-const LEGACY_API_URLS = [
-  'https://netrange.onrender.com',
-  'https://netrange-dkb6.onrender.com',
-  'https://netrange-backend.onrender.com',
-];
 
 let _registered = false;
 
@@ -38,10 +33,7 @@ TaskManager.defineTask(BACKGROUND_SCAN_TASK, async () => {
       SecureStore.getItemAsync('deviceId'),
       SecureStore.getItemAsync('apiUrl'),
     ]);
-    const cleanedUrl = (savedApiUrl || '').trim().replace(/\/+$/, '');
-    const apiUrl = !cleanedUrl || LEGACY_API_URLS.includes(cleanedUrl)
-      ? DEFAULT_API_URL
-      : cleanedUrl;
+    const apiUrl = resolveApiUrl(savedApiUrl);
     if (!deviceId) return;
 
     // Location -- the task only fires on location updates, so one read is enough
@@ -58,10 +50,13 @@ TaskManager.defineTask(BACKGROUND_SCAN_TASK, async () => {
       const WifiManager = require('react-native-wifi-reborn').default;
       const networks = await WifiManager.loadWifiList();
       const connectedSsid = await WifiManager.getCurrentWifiSSID().catch(() => '');
+      // No reading is not a -70 reading: when the OS reports neither level
+      // nor signalStrength, omit strength so the server stores NULL instead
+      // of a fabricated signal level.
       wifi = (networks || []).map((n: any) => ({
         ssid: n.SSID || '',
         bssid: n.BSSID || '',
-        strength: n.level ?? n.signalStrength ?? -70,
+        strength: n.level ?? n.signalStrength,
         frequency: n.frequency,
         channel: n.channel,
         isConnected: (n.SSID || '') === connectedSsid,

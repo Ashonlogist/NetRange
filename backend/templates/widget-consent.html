@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}NetRange — Widget consent{% endblock %}
+{% block content %}
+<div class="center-col">
+  <h1>Website widget consent</h1>
+  <p>What a visitor sees before any data is collected. The wording below is the
+  live consent copy from <code class="mono">/widget.js</code> — it is not sent
+  until the visitor taps <strong>Allow</strong>.</p>
+  <div class="card" style="max-width:480px;text-align:left">
+    <p style="line-height:1.5">We’d like to collect anonymous network quality data from this page to help improve coverage maps.</p>
+    <p style="line-height:1.5;margin-top:10px">Your data is only shown if at least 3 other people from this area also reported. Nothing is linked to you.</p>
+    <p style="line-height:1.5;margin-top:10px">This is optional and anonymous. No account, no personal details, no cookies. You can change your mind anytime — the data is only collected once per visit.</p>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn" type="button">Allow</button>
+      <button class="btn btn-ghost" type="button">No thanks</button>
+    </div>
+  </div>
+  <p class="muted">Embed: <code class="mono">&lt;script src="/widget.js" async&gt;&lt;/script&gt;</code></p>
+  <a class="btn btn-ghost" href="/data">Back to Data &amp; API</a>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}NetRange — Rate this network{% endblock %}
+{% block content %}
+<div class="center-col">
+  <h1>How would you rate this network so far?</h1>
+  <div class="card" style="max-width:520px;width:100%;text-align:left">
+    <form id="prompt-form" style="display:flex;flex-direction:column;gap:16px">
+      <fieldset style="border:0;padding:0;margin:0">
+        <legend style="font-weight:600">Rate it from 1 to 10</legend>
+        <div class="rating-grid" id="rating-grid">
+          {% for i in range(1, 11) %}<button type="button" data-score="{{ i }}">{{ i }}</button>{% endfor %}
+        </div>
+      </fieldset>
+      <div class="chips">
+        {% for label in ['No signal', 'Slow', 'Drops', 'Calls fail'] %}
+        <label><input type="checkbox" name="complaint" value="{{ label }}"> {{ label }}</label>
+        {% endfor %}
+      </div>
+      <label class="check"><input type="checkbox" id="include-location" checked> Include my approximate location</label>
+      <small class="muted">Anonymous and optional.</small>
+      <div class="btn-row">
+        <button class="btn" type="submit" id="send" disabled>Send</button>
+        <button class="btn btn-ghost" type="button" id="dismiss">No thanks</button>
+      </div>
+      <div id="result" role="status"></div>
+    </form>
+  </div>
+  <a class="btn btn-ghost" href="/reviews">See what people say</a>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var score = null;
+  var grid = document.getElementById('rating-grid');
+  grid.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-score]'); if (!b) return;
+    score = parseInt(b.dataset.score, 10);
+    grid.querySelectorAll('button').forEach(function (x) { x.classList.toggle('selected', x === b); });
+    document.getElementById('send').disabled = false;
+  });
+  document.getElementById('dismiss').addEventListener('click', function () {
+    document.getElementById('result').innerHTML = '<div class="notice">No problem — nothing was sent.</div>';
+  });
+  document.getElementById('prompt-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var payload = { network: 'Unknown', score: score,
+      complaints: Array.prototype.map.call(document.querySelectorAll('input[name="complaint"]:checked'), function (c) { return c.value; }),
+      include_location: document.getElementById('include-location').checked };
+    function send(p) {
+      fetch('/api/ratings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
+        .then(function () { document.getElementById('result').innerHTML = '<div class="notice">Thanks — your anonymous report was recorded.</div>'; })
+        .catch(function () { document.getElementById('result').innerHTML = '<div class="alert">Could not send the report. Check your connection and try again.</div>'; });
+    }
+    if (payload.include_location && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(function (pos) { payload.lat = pos.coords.latitude; payload.lon = pos.coords.longitude; send(payload); }, function () { send(payload); }, { timeout: 8000 });
+    } else { send(payload); }
+  });
+})();
+</script>
+{% endblock %}
